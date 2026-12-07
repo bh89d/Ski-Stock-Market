@@ -3,12 +3,13 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-
   "scripts": {
     "dev": "nodemon --exec tsx src/server.ts",
-    "start": "tsx src/server.ts"
+    "start": "tsx src/server.ts",
+    "test": "tsx --test src/priceEngine/events.test.ts",
+    "check": "tsc --noEmit --allowImportingTsExtensions",
+    "reset:prices": "tsx src/scripts/resetPrices.ts"
   },
-
   "dependencies": {
     "@next-auth/prisma-adapter": "^1.0.7",
     "@prisma/adapter-pg": "^7.4.0",
@@ -21,10 +22,10 @@
     "pg": "^8.18.0",
     "prisma": "^7.4.1"
   },
-
   "devDependencies": {
     "@types/bcrypt": "^6.0.0",
     "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^24.10.13",
     "@types/pg": "^8.16.0",

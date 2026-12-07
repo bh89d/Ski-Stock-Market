@@ -71,6 +71,7 @@ model Stock {
   priceHistory priceHistory[]
   activeStock activeStock[]
   ledger ledger[]
+  events MarketEvent[]
 }
 
 model priceHistory{
@@ -95,9 +96,23 @@ model activeStock{
   lastShockAt DateTime
   momentumCounter Int
   lastReturn Float
+  eventTicksLeft Int @default(0)
+  eventDirection Int @default(0)
+  eventCooldownTicks Int @default(0)
 
   //relations
   stockid Stock @relation(fields: [stockId], references: [stockId])
+}
+
+model MarketEvent {
+  id String @id @default(uuid())
+  stockId String
+  headline String
+  reason String
+  direction Int
+  createdAt DateTime @default(now())
+  stock Stock @relation(fields: [stockId], references: [stockId])
+  @@index([stockId, createdAt])
 }
 
 model marketClock{

@@ -26,7 +26,7 @@ export const getSingleCompany = async (req: Request, res: Response) => {
       const company = await tx.company.findUnique({
         where: { companyId: companyId },
         include: {
-          stock: true,
+          stock: { include: { events: { orderBy: { createdAt: "desc" }, take: 1 } } },
         }
       });
 

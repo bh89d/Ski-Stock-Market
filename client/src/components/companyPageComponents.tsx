@@ -16,13 +16,13 @@ type CompanyWithStockDTOProp = {
 
 export function CurrentPriceInfo({ company, change }: CurrenPriceProps) {
   return (
-    <div className="pb-5 mb-5 flex justify-between">
+    <div className="price-summary">
       <div>
-        <div className="text-5xl">
+        <div className="text-5xl font-mono">
           {(company.stock.currentPrice).toFixed(2)}
         </div>
-        <div className="text-2xl">
-          %{change}
+        <div className="text-sm mt-2 font-mono">
+          {change > 0 ? "+" : ""}{change}%
         </div>
       </div>
       <div>
@@ -117,14 +117,14 @@ export function TradePanel({ company }: CompanyWithStockDTOProp) {
 
   if (loading) {
     return (
-      <div className="flex flex-col pl-4 pr-2 w-1/4 h-65 justify-center items-center">
+      <div className="trade-panel flex flex-col">
         <p> Loading trading data... </p>
       </div>);
   }
 
   if (!user) {
     return (
-      <div className="flex flex-col pl-4 pr-2 w-1/4 h-65 justify-center items-center">
+      <div className="trade-panel flex flex-col">
         <p> Could not find user... </p>
       </div>);
   }
@@ -216,7 +216,7 @@ export function TradePanel({ company }: CompanyWithStockDTOProp) {
 
   if (buyStep === "idle" && sellStep === "idle") {
     return (
-      <div className="flex flex-col items-center justify-center w-1/4 h-65">
+      <div className="trade-panel flex flex-col">
         <button onClick={handleStartBuy}
           className="border-2 rounded-sm bg-green-500 p-2 pr-10 pl-10 cursor-pointer mb-5"
         > Buy </button>
@@ -230,7 +230,7 @@ export function TradePanel({ company }: CompanyWithStockDTOProp) {
 
   if (sellStep === "input") {
     return (
-      <div className="flex flex-col pl-4 pr-2 w-1/4 h-65">
+      <div className="trade-panel flex flex-col">
         <p className="pb-5 text-center"> Sell {company.companyName} Stocks</p>
         <div className="flex justify-between border-b-2 border-gray-400/35">
           <p > Bought At : </p>
@@ -244,7 +244,7 @@ export function TradePanel({ company }: CompanyWithStockDTOProp) {
           <p className="pr-2"> Quantity : </p>
           <input
             className="w-10 border text-center rounded-sm"
-            min={1}
+            aria-label="Number of shares" min={1}
             step={1}
             type="number"
             value={quantity}
@@ -264,7 +264,7 @@ export function TradePanel({ company }: CompanyWithStockDTOProp) {
 
   if (buyStep === "input") {
     return (
-      <div className="flex flex-col pl-4 pr-2 w-1/4 h-65">
+      <div className="trade-panel flex flex-col">
         <p className="pb-5 text-center"> Buy {company.companyName} Stocks</p>
         <div className="flex justify-between border-b-2 border-gray-400/35">
           <p > Current Balance : </p>
@@ -278,7 +278,7 @@ export function TradePanel({ company }: CompanyWithStockDTOProp) {
           <p className="pr-2"> Quantity : </p>
           <input
             className="w-10 border text-center rounded-sm"
-            min={1}
+            aria-label="Number of shares" min={1}
             step={1}
             type="number"
             value={quantity}
@@ -302,7 +302,7 @@ export function TradePanel({ company }: CompanyWithStockDTOProp) {
 
   if (sellStep === "confirm") {
     return (
-      <div className="flex flex-col pl-4 pr-2 w-1/4 h-65">
+      <div className="trade-panel flex flex-col">
         <p className="pb-5 text-center"> Confirmation : </p>
         <div className="flex justify-between border-b-2 border-gray-400/35">
           <p> Name : </p>
@@ -326,7 +326,7 @@ export function TradePanel({ company }: CompanyWithStockDTOProp) {
 
   if (buyStep === "confirm") {
     return (
-      <div className="flex flex-col pl-4 pr-2 w-1/4 h-65">
+      <div className="trade-panel flex flex-col">
         <p className="pb-5 text-center"> Confirmation : </p>
         <div className="flex justify-between border-b-2 border-gray-400/35">
           <p> Name : </p>
@@ -354,21 +354,21 @@ export function TradePanel({ company }: CompanyWithStockDTOProp) {
 
   if (sellStep === "processing") {
     return (
-      <div className="flex flex-col pl-4 pr-2 w-1/4 h-65 justify-center items-center">
+      <div className="trade-panel flex flex-col">
         <p> Processing trade... </p>
       </div>)
   }
 
   if (buyStep === "processing") {
     return (
-      <div className="flex flex-col pl-4 pr-2 w-1/4 h-65 justify-center items-center">
+      <div className="trade-panel flex flex-col">
         <p> Processing trade... </p>
       </div>
     )
   }
 
   return (
-    <div className="flex flex-col pl-4 pr-2 w-1/4 h-65 justify-center">
+    <div className="trade-panel flex flex-col">
       <p className="text-center"> Trade successful ! </p>
       <button className="border rounded-sm cursor-pointer mt-2" onClick={handleBackToIdle}> Back </button>
     </div>

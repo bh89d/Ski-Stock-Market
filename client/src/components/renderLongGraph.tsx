@@ -1,66 +1,33 @@
 import { useEffect, useState } from "react";
-import type { stockHistoryDTO } from "../api/api.ts";
-import { getStockHistory } from "../api/api.ts";
-import { LongTermChart } from "./chart.tsx";
-import type { LongTermChartPoint } from "./chart.tsx";
+import type { stockHistoryDTO } from "../api/api";
+import { getStockHistory } from "../api/api";
+import { LongTermChart, type LongTermChartPoint } from "./chart";
 
-export function RenderLongGraph({
-  stockId,
-  basePrice
-}: {
-  stockId: string;
-  basePrice: number;
-}) {
+export function RenderLongGraph({ stockId }: { stockId: string }) {
   const [data, setData] = useState<LongTermChartPoint[]>([]);
-
+  const [status, setStatus] = useState("Loading price history...");
   useEffect(() => {
-    if (!stockId) return;
-
-    async function loadHistory() {
-      const history = await getStockHistory(stockId);
-
-      const now = Date.now();
-      const sevenDaysAgo = now - 7 * 24 * 60 * 60 * 1000;
-      const dayMs = 24 * 60 * 60 * 1000;
-
-      const realHistory: LongTermChartPoint[] = history
-        .map((item: stockHistoryDTO) => ({
-          time: new Date(item.createdAt).getTime(),
-          price: item.price
-        }))
-        .filter((point: LongTermChartPoint) => point.time >= sevenDaysAgo)
-        .sort((a: LongTermChartPoint, b: LongTermChartPoint) => a.time - b.time);
-
-      const hasEnoughHistory = realHistory.length >= 20;
-
-      if (!hasEnoughHistory) {
-        const latestPrice =
-          realHistory.length > 0 ? realHistory[realHistory.length - 1].price : basePrice;
-
-        const fallbackData: LongTermChartPoint[] = [
-          { time: sevenDaysAgo, price: basePrice },
-          { time: sevenDaysAgo + 1 * dayMs, price: basePrice },
-          { time: sevenDaysAgo + 2 * dayMs, price: basePrice },
-          { time: sevenDaysAgo + 3 * dayMs, price: basePrice },
-          { time: sevenDaysAgo + 4 * dayMs, price: basePrice },
-          { time: sevenDaysAgo + 5 * dayMs, price: basePrice },
-          { time: sevenDaysAgo + 6 * dayMs, price: basePrice },
-          { time: now, price: latestPrice }
-        ];
-
-        setData(fallbackData);
-        return;
-      }
-
-      setData(realHistory);
+    let active = true;
+    setData([]);
+    async function load() {
+      try {
+        const history: stockHistoryDTO[] = await getStockHistory(stockId);
+        const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+        const points = history.map(item => ({ time: new Date(item.createdAt).getTime(), price: item.price }))
+          .filter(point => point.time >= cutoff && Number.isFinite(point.price))
+          .sort((a, b) => a.time - b.time);
+        if (active) {
+          setData(points);
+          setStatus(points.length < 2 ? "Fresh start. Price history will appear as the game runs." : "");
+        }
+      } catch { if (active) setStatus("Price history is temporarily unavailable."); }
     }
-
-    loadHistory();
-  }, [stockId, basePrice]);
-
-  return (
-    <div className="mt-10">
-      <p className="pb-10 text-4xl font-bold">Long term trends</p>
-      <LongTermChart data={data} />
-    </div>);
+    void load();
+    const timer = setInterval(load, 60000);
+    return () => { active = false; clearInterval(timer); };
+  }, [stockId]);
+  return <div className="mt-10">
+    <p className="pb-10 text-4xl font-bold">Price history</p>
+    {status ? <p role="status">{status}</p> : <LongTermChart data={data} />}
+  </div>;
 }

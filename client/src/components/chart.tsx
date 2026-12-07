@@ -84,7 +84,7 @@ export function CompanyChart({ data }: ChartProps) {
     <div className="w-full">
       <ResponsiveContainer width="100%" height={260}>
         <LineChart data={data}>
-          <CartesianGrid strokeDasharray="3 3" />
+          <CartesianGrid strokeDasharray="3 3" stroke="#37342b" vertical={false} />
 
           <XAxis
             dataKey="tick"
@@ -104,7 +104,7 @@ export function CompanyChart({ data }: ChartProps) {
             }
           />
 
-          <Tooltip
+          <Tooltip contentStyle={{ background: "#22211b", border: "1px solid #77705e", color: "#eee8d5" }}
             formatter={(value) =>
               typeof value === "number" ? value.toFixed(2) : String(value)
             }
@@ -117,7 +117,7 @@ export function CompanyChart({ data }: ChartProps) {
           <Line
             type="monotone"
             dataKey="price"
-            stroke="#2563eb"
+            stroke="#ff8066"
             dot={false}
             isAnimationActive={false}
             strokeWidth={2}
@@ -148,7 +148,7 @@ export function LongTermChart({ data }: LongTermChartProps) {
     <div className="w-full">
       <ResponsiveContainer width="100%" height={360}>
         <LineChart data={sortedData} margin={{ top: 10, right: 20, left: 20, bottom: 10 }}>
-          <CartesianGrid strokeDasharray="3 3" />
+          <CartesianGrid strokeDasharray="3 3" stroke="#37342b" vertical={false} />
 
           <XAxis
             dataKey="time"
@@ -171,7 +171,7 @@ export function LongTermChart({ data }: LongTermChartProps) {
             }
           />
 
-          <Tooltip
+          <Tooltip contentStyle={{ background: "#22211b", border: "1px solid #77705e", color: "#eee8d5" }}
             formatter={(value) =>
               typeof value === "number" ? value.toFixed(2) : String(value)
             }
@@ -184,7 +184,7 @@ export function LongTermChart({ data }: LongTermChartProps) {
           <Line
             type="monotone"
             dataKey="price"
-            stroke="#16a34a"
+            stroke="#b9c59e"
             strokeWidth={2}
             dot={false}
             isAnimationActive={false}

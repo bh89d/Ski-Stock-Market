@@ -172,6 +172,37 @@ It is **not intended for financial advice or real trading.**
 
 ---
 
+## Corrective pricing events and price reset
+
+The new engine uses five recovery events below 60% of a stock's base price and
+five cooling events above 180%. Events last 30 trading ticks, followed by a
+60-tick cooldown. Their headlines and reasons appear on the company page.
+Prices are bounded to 25%-300% of base price, with normal per-tick returns
+capped at 4%. Thresholds and event copy live in
+[events.ts](server/src/priceEngine/events.ts).
+
+There is no per-tick console log. Chart history is sampled every 12 trading
+ticks and when an event occurs; samples and event records older than seven
+days are pruned at the start of a game day.
+
+Deployment/reset order (run from `server`):
+
+1. Stop **all** old backend instances and pause traffic during the reset. The
+   old engine does not participate in the new engine's advisory lock.
+2. Install the new code: `npm ci`, then `npx prisma generate`.
+3. Verify: `npm test` and `npm run check`.
+4. Apply the additive event migration: `npx prisma migrate deploy`.
+5. Run `npm run reset:prices` **once** against the intended `DATABASE_URL`.
+6. Start the new backend with `npm start` and deploy the updated frontend.
+
+The reset transaction deletes all price-history and event records, resets each
+stock's price/ranges/previous close to its own base price, clears volume and
+engine momentum, and starts a fresh open session. It preserves the game-day
+number, user accounts, balances, holdings, and trade ledger. Existing holdings
+therefore revalue at the reset prices; past purchase prices are not rewritten.
+The command is deliberately not part of automatic startup. Do not run an
+additional local engine against the live database while the hosted one runs.
+
 ## Author
 
 Made by Bhaumik Trivedi

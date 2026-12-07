@@ -24,7 +24,7 @@ export function UserLedger() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-lg font-medium text-slate-600">
+      <div className="flex min-h-60 items-center justify-center text-lg font-medium text-slate-600">
         Loading transaction history ...
       </div>
     )
@@ -32,16 +32,16 @@ export function UserLedger() {
 
   if (error !== "") {
     return (
-      <div className="flex min-h-screen items-center justify-center text-lg font-medium text-red-500">
+      <div className="flex min-h-60 items-center justify-center text-lg font-medium text-red-500">
         Cannot fetch transaction history right now...
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 px-6 py-12 md:px-12">
+    <div className="collection-page">
       <div className="mx-auto max-w-5xl">
-        <p className="pb-8 text-4xl font-bold text-slate-900">Transactions</p>
+        <p className="pb-8 text-4xl font-bold text-slate-900">Trade journal</p>
 
         {!data || data.length === 0 ? (
           <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-lg text-slate-500 shadow-sm">

@@ -34,11 +34,16 @@ const MARKET_TICK_MS = Number(process.env.MARKET_TICK_MS ?? 5000);
 
 
 async function startServer() {
+  let ticking = false;
   setInterval(async () => {
+    if (ticking) return;
+    ticking = true;
     try {
       await priceEngine();
     } catch (err) {
       console.error("Market tick failed:", err);
+    } finally {
+      ticking = false;
     }
   }, MARKET_TICK_MS);
   app.listen(PORT, "0.0.0.0", () => {

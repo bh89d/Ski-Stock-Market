@@ -112,6 +112,7 @@ export type tradeStockDTO = {
 }
 
 export type StockDTO = {
+  events?: { id: string; headline: string; reason: string; direction: number; createdAt: string }[]
   allTimeHigh: number
   allTimeLow: number
   basePrice: number

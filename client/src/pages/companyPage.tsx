@@ -15,64 +15,53 @@ export function CompanyPage() {
   const { companyId } = useParams();
   const [change, setChange] = useState<number>(0);
 
+  const [error, setError] = useState(false);
   useEffect(() => {
     if (!companyId) return;
-
-    let interval: ReturnType<typeof setInterval>;
-    let data;
-    let changeCalculator;
-
-    try {
-      async function initialFetch() {
-        data = await getSingleCompany(companyId!);
-        setData(data);
-        changeCalculator = data.company.stock.previousClose === 0 ? 0 : percentageChange(data.company.stock.previousClose, data.company.stock.currentPrice);
-        setChange(Number(changeCalculator));
-      }
-
-      initialFetch();
-
-      function getCompany() {
-        interval = setInterval(async () => {
-          const data = await getSingleCompany(companyId!);
-          const changeCalculator = data.company.stock.previousClose === 0 ? 0 : percentageChange(data.company.stock.previousClose, data.company.stock.currentPrice);
-          setChange(Number(changeCalculator));
-        }, 5000);
-      }
-
-      getCompany();
-    } catch (err) {
-      return console.error(err);
+    let active = true;
+    setData(null);
+    setError(false);
+    async function refresh() {
+      try {
+        const next: CompanyStockTimeDTO = await getSingleCompany(companyId!);
+        if (!active) return;
+        setData(next);
+        setError(false);
+        setChange(next.company.stock.previousClose === 0 ? 0 : Number(percentageChange(next.company.stock.previousClose, next.company.stock.currentPrice)));
+      } catch { if (active) setError(true); }
     }
-    return () => {
-      if (interval) clearInterval(interval);
-    };
+    void refresh();
+    const interval = setInterval(refresh, 5000);
+    return () => { active = false; clearInterval(interval); };
   }, [companyId]);
-
   if (!companyId) {
     return <p>Invalid Company ID</p>;
   }
 
 
   if (!data) {
-    return <p>Loading...</p>;
+    return <p className="page empty-state" role="status">{error ? "This company is unavailable right now. Reconnecting..." : "Getting your next move ready..."}</p>;
   }
 
 
   return (
-    <div className="mt-25 pl-5 pr-5">
+    <div className="page">
       <HeaderCompanyPage company={data.company} />
+      {data.company.stock.events?.[0] && <aside className="event-note" aria-label="Latest company event">
+        <p className="eyebrow">LATEST EVENT / {new Date(data.company.stock.events[0].createdAt).toLocaleString()}</p>
+        <strong>{data.company.stock.events[0].headline}</strong>
+        <p>{data.company.stock.events[0].reason}</p>
+      </aside>}
       <CurrentPriceInfo company={data.company} change={change} />
-      <div className = "flex">
+      <div className="play-layout">
         <RenderGraph stockId={data.company.stock.stockId} currentMarketTick={data?.time.currentMarketTick} />
         <TradePanel company = {data.company} />
       </div>
 
-      <AnalyticalMetrics company={data.company} />
+      <details className="more-details"><summary>Take a closer look / Company stats &amp; price history</summary><AnalyticalMetrics company={data.company} />
       <RenderLongGraph
         stockId={data.company.stock.stockId}
-        basePrice={data.company.stock.basePrice}
-      />
+      /></details>
     </div>
   );
 }
