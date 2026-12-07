@@ -25,6 +25,6 @@ try {
       update: { currentMarketTick: 0, currentPhase: "OPEN", currentTime: new Date() },
       create: { id: 1, currentMarketTick: 0, currentPhase: "OPEN" } });
     return { stocksReset: stocks.length, priceHistoryDeleted: history.count };
-  }, { timeout: 60000 });
+  }, { maxWait: 30000, timeout: 60000 });
   console.log(JSON.stringify(result));
 } finally { await prisma.$disconnect(); }
