@@ -3,6 +3,7 @@ import { dayRangePosition } from "../utils/util.ts";
 import { statisticalData } from "../data/data.ts";
 import { Fragment } from "react/jsx-runtime";
 import { useCallback, useEffect, useState } from "react";
+import { movementClass, signed } from "../utils/priceDisplay";
 
 type CurrenPriceProps = {
   company: companyWithStockDTO;
@@ -21,8 +22,8 @@ export function CurrentPriceInfo({ company, change }: CurrenPriceProps) {
         <div className="text-5xl font-mono">
           {(company.stock.currentPrice).toFixed(2)}
         </div>
-        <div className="text-sm mt-2 font-mono">
-          {change > 0 ? "+" : ""}{change}%
+        <div className={`text-sm mt-2 font-mono ${movementClass(change)}`}>
+          {signed(change)}% today
         </div>
       </div>
       <div>

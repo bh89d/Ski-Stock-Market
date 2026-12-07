@@ -2,7 +2,13 @@ import type { Request, Response } from "express";
 import prisma from "../config/db";
 
 export const getCompany = async (_req: Request, res: Response) => {
-  const company = await prisma.company.findMany();
+  const company = await prisma.company.findMany({
+    orderBy: { companyName: "asc" },
+    include: { stock: { include: { priceHistory: {
+      orderBy: { createdAt: "desc" }, take: 30,
+      select: { price: true, createdAt: true },
+    } } } },
+  });
   if (!company) {
     return res.status(400).json({ error: "Company not found" });
   }

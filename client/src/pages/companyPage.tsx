@@ -54,7 +54,7 @@ export function CompanyPage() {
       </aside>}
       <CurrentPriceInfo company={data.company} change={change} />
       <div className="play-layout">
-        <RenderGraph stockId={data.company.stock.stockId} currentMarketTick={data?.time.currentMarketTick} />
+        <RenderGraph key={data.company.stock.stockId} stockId={data.company.stock.stockId} />
         <TradePanel company = {data.company} />
       </div>
 

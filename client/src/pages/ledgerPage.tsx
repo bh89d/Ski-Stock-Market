@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getLedger, type LedgerItemDTO } from "../api/api";
+import { movementClass, signed } from "../utils/priceDisplay";
 
 export function UserLedger() {
   const [loading, setLoading] = useState<boolean>(false);
@@ -49,11 +50,12 @@ export function UserLedger() {
           </div>
         ) : (
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div className="grid grid-cols-[2fr_1fr_1fr_1fr_0.8fr] gap-4 border-b border-slate-200 px-8 py-5 text-sm font-semibold uppercase tracking-wide text-slate-500">
+            <div className="grid grid-cols-[2fr_1fr_1fr_1fr_1fr_1.5fr] gap-4 border-b border-slate-200 px-8 py-5 text-sm font-semibold uppercase tracking-wide text-slate-500">
               <div className="flex items-center justify-center">Company</div>
               <div className="flex items-center justify-center">Transaction</div>
               <div className="flex items-center justify-center">Sold/Bought At</div>
               <div className="flex items-center justify-center">Quantity</div>
+              <div className="flex items-center justify-center">Realized P/L</div>
               <div className="flex items-center justify-center">Time</div>
             </div>
 
@@ -61,13 +63,13 @@ export function UserLedger() {
               return (
                 <div
                   key={option.id}
-                  className={`grid grid-cols-[2fr_1fr_1fr_1fr_0.8fr] gap-4 px-8 py-5 ${index !== data.length - 1 ? "border-b border-slate-100" : ""
+                  className={`grid grid-cols-[2fr_1fr_1fr_1fr_1fr_1.5fr] gap-4 px-8 py-5 ${index !== data.length - 1 ? "border-b border-slate-100" : ""
                     }`}
                 >
                   <div className="flex items-center justify-center text-center font-medium text-slate-900">
                     {option.stock.company.companyName}
                   </div>
-                  <div className={`flex items-center justify-center text-center ${option.transaction === "BUY" ? "text-green-500" : "text-red-500"}`}>
+                  <div className="flex items-center justify-center text-center neutral">
                     {option.transaction}
                   </div>
                   <div className="flex items-center justify-center text-center font-medium text-slate-900">
@@ -75,6 +77,9 @@ export function UserLedger() {
                   </div>
                   <div className="flex items-center justify-center text-center text-slate-700">
                     {option.quantity}
+                  </div>
+                  <div className={`flex items-center justify-center font-mono ${option.transaction === "SELL" && option.avgBuyPrice != null ? movementClass((option.price - option.avgBuyPrice) * option.quantity) : "neutral"}`}>
+                    {option.transaction === "SELL" && option.avgBuyPrice != null ? `${signed((option.price - option.avgBuyPrice) * option.quantity)} cr` : "--"}
                   </div>
                   <div className="flex items-center justify-center text-center font-medium text-slate-900">
                     {new Date(option.time).toLocaleString(undefined, {

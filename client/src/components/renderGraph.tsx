@@ -1,79 +1,24 @@
 import { useState, useEffect } from "react";
-import { getStockHistory, getSingleStock } from "../api/api.ts";
-import type { StockDTO, stockHistoryDTO } from "../api/api.ts";
-import type { ChartPoint } from "./chart.tsx";
-import { CompanyChart } from "./chart.tsx";
-import { tickToTime } from "../utils/util.ts";
+import { getStockHistory, type stockHistoryDTO } from "../api/api";
+import { PriceChart } from "./priceChart";
 
-const LIVE_WINDOW_SIZE = 60;
-
-export function RenderGraph({ stockId, currentMarketTick }:
-  {
-    stockId: string
-    currentMarketTick: number
-  }) {
-  const [prices, setPrices] = useState<number[]>([]);
-  const [liveTick, setLiveTick] = useState<number>(currentMarketTick);
-
+export function RenderGraph({ stockId }: { stockId: string }) {
+  const [samples, setSamples] = useState<stockHistoryDTO[]>([]);
+  const [error, setError] = useState(false);
   useEffect(() => {
-    setLiveTick(currentMarketTick);
-  }, [currentMarketTick]);
-
-
-
-  useEffect(() => {
-    if (!stockId) return;
-
-    let interval: ReturnType<typeof setInterval>;
-
-    async function init() {
-
-      const history = await getStockHistory(stockId);
-
-      const formattedPrices = history.map((item: stockHistoryDTO) => item.price);
-
-      setPrices(formattedPrices.slice(-LIVE_WINDOW_SIZE));
-
-      interval = setInterval(async () => {
-        const stock: StockDTO = await getSingleStock(stockId);
-
-        setPrices(prev => {
-          const updated = [...prev, stock.currentPrice];
-          return updated.slice(-LIVE_WINDOW_SIZE);
-        });
-
-        setLiveTick((prev) => {
-          if (prev >= 480) return 480;
-          return prev + 1;
-        });
-
-      }, 1000);
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    setSamples([]); setError(false);
+    async function refresh() {
+      try {
+        const history = await getStockHistory(stockId);
+        if (!Array.isArray(history)) throw new Error("Invalid history");
+        if (active) { setSamples(history); setError(false); }
+      } catch { if (active) setError(true); }
+      finally { if (active) timer = setTimeout(refresh, 15000); }
     }
-
-    init();
-
-    return () => {
-      if (interval) clearInterval(interval);
-    };
-
+    void refresh();
+    return () => { active = false; clearTimeout(timer); };
   }, [stockId]);
-
-  const chartData: ChartPoint[] = prices.map((price, index) => {
-    const startTick = Math.max(liveTick - prices.length + 1, 0);
-    const tick = startTick + index;
-
-    return {
-      tick,
-      timeLabel: tickToTime(tick),
-      price
-    };
-  });
-
-  return (
-    <div className="w-3/4 mb-10">
-      <CompanyChart
-        data={chartData}
-      />
-    </div>
-  )
+  return <div>{error && <p role="status" className="chart-caption">Price history could not refresh. Reconnecting...</p>}<PriceChart samples={samples} /></div>;
 }

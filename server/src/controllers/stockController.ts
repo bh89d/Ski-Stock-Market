@@ -23,7 +23,8 @@ export const getStockHistory = async(req: Request, res: Response) => {
   } 
   const stocks = await prisma.priceHistory.findMany({
     where: {stockId: id},
-    orderBy: {createdAt: 'asc'},
+    orderBy: {createdAt: 'desc'},
+    take: 1440,
     select: { 
       price :true, 
       createdAt: true}
@@ -31,7 +32,7 @@ export const getStockHistory = async(req: Request, res: Response) => {
 
   return res.status(200).json({
     status: "success",
-    data: stocks});
+    data: stocks.reverse()});
 }
 
 export const getSingleStock = async(req: Request, res:  Response) => {

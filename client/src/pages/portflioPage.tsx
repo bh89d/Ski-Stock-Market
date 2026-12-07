@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getPortfolio, type PortfolioItemDTO } from "../api/api";
+import { movementClass, signed } from "../utils/priceDisplay";
 
 export function UserPortfolio() {
   const [loading, setLoading] = useState<boolean>(false);
@@ -49,19 +50,20 @@ export function UserPortfolio() {
           </div>
         ) : (
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div className="grid grid-cols-[2fr_1fr_1fr_1fr_0.8fr] gap-4 border-b border-slate-200 px-8 py-5 text-sm font-semibold uppercase tracking-wide text-slate-500">
+            <div className="grid grid-cols-[2fr_1fr_1fr_1fr_0.8fr_1fr] gap-4 border-b border-slate-200 px-8 py-5 text-sm font-semibold uppercase tracking-wide text-slate-500">
               <div className="flex items-center justify-center">Company</div>
               <div className="flex items-center justify-center">Ticker</div>
               <div className="flex items-center justify-center">Current Price</div>
               <div className="flex items-center justify-center">Avg. Buy Price</div>
               <div className="flex items-center justify-center">Quantity</div>
+              <div className="flex items-center justify-center">Unrealized P/L</div>
             </div>
 
             {data.map((option, index) => {
               return (
                 <div
                   key={option.portfolioId}
-                  className={`grid grid-cols-[2fr_1fr_1fr_1fr_0.8fr] gap-4 px-8 py-5 ${
+                  className={`grid grid-cols-[2fr_1fr_1fr_1fr_0.8fr_1fr] gap-4 px-8 py-5 ${
                     index !== data.length - 1 ? "border-b border-slate-100" : ""
                   }`}
                 >
@@ -79,6 +81,9 @@ export function UserPortfolio() {
                   </div>
                   <div className="flex items-center justify-center text-center font-medium text-slate-900">
                     {option.quantity}
+                  </div>
+                  <div className={`flex items-center justify-center font-mono ${option.avgBuyPrice == null ? "neutral" : movementClass((option.stock.currentPrice - option.avgBuyPrice) * option.quantity)}`}>
+                    {option.avgBuyPrice == null ? "--" : `${signed((option.stock.currentPrice - option.avgBuyPrice) * option.quantity)} cr`}
                   </div>
                 </div>
               );

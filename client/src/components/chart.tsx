@@ -12,6 +12,7 @@ import {
   Tooltip,
   ResponsiveContainer
 } from "recharts";
+import { movementClass } from "../utils/priceDisplay";
 
 export type ChartPoint = {
   tick: number;
@@ -184,7 +185,8 @@ export function LongTermChart({ data }: LongTermChartProps) {
           <Line
             type="monotone"
             dataKey="price"
-            stroke="#b9c59e"
+            className={movementClass(sortedData.at(-1)!.price - sortedData[0].price)}
+            stroke="currentColor"
             strokeWidth={2}
             dot={false}
             isAnimationActive={false}

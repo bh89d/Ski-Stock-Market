@@ -132,6 +132,7 @@ export type stockHistoryDTO = {
 }
 
 export type companyDTO = {
+  stock?: StockDTO & { priceHistory?: stockHistoryDTO[] }
   companyId: string
   companyName: string
   industry: string
