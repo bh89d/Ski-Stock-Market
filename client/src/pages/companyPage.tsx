@@ -55,13 +55,13 @@ export function CompanyPage() {
       <CurrentPriceInfo company={data.company} change={change} />
       <div className="play-layout">
         <RenderGraph key={data.company.stock.stockId} stockId={data.company.stock.stockId} />
-        <TradePanel company = {data.company} />
+        <TradePanel key={`trade-${data.company.stock.stockId}`} company={data.company} />
       </div>
 
-      <details className="more-details"><summary>Take a closer look / Company stats &amp; price history</summary><AnalyticalMetrics company={data.company} />
+      <AnalyticalMetrics company={data.company} />
       <RenderLongGraph
         stockId={data.company.stock.stockId}
-      /></details>
+      />
     </div>
   );
 }

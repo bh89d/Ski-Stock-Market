@@ -1,377 +1,83 @@
-import { getSingleStockPortfolio, getUser, tradeStock, type companyWithStockDTO, type PortfolioItemDTO, type userDTO } from "../api/api.ts";
-import { dayRangePosition } from "../utils/util.ts";
-import { statisticalData } from "../data/data.ts";
-import { Fragment } from "react/jsx-runtime";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { getSingleStockPortfolio, getUser, tradeStock, type companyWithStockDTO, type PortfolioItemDTO, type userDTO } from "../api/api";
 import { movementClass, signed } from "../utils/priceDisplay";
 
-type CurrenPriceProps = {
-  company: companyWithStockDTO;
-  change: number;
+type Props = { company: companyWithStockDTO };
+const money = (value: number) => value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+export function CurrentPriceInfo({ company, change }: Props & { change: number }) {
+  const s = company.stock;
+  const position = s.dayHigh > s.dayLow ? Math.max(0, Math.min(100, (s.currentPrice - s.dayLow) / (s.dayHigh - s.dayLow) * 100)) : 50;
+  return <section className="price-summary">
+    <div><p className="eyebrow">{s.tickerSymbol} / PRICE IN CREDITS</p><div className="quote-value">{money(s.currentPrice)}</div><p className={movementClass(change)}>{signed(change)}% today</p></div>
+    <div className="session-range"><p className="eyebrow">TODAY'S RANGE</p><div className="range-track"><span style={{ left: `${position}%` }} /></div><div className="range-labels"><span>{money(s.dayLow)} <small>Low</small></span><span>{money(s.dayHigh)} <small>High</small></span></div></div>
+  </section>;
 }
 
-type CompanyWithStockDTOProp = {
-  company: companyWithStockDTO;
+export function AnalyticalMetrics({ company }: Props) {
+  const s = company.stock;
+  const compact = (n: number) => Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(n);
+  return <section className="company-facts"><div><p className="eyebrow">THE COMPANY, AT A GLANCE</p><h2>Behind the ticker</h2><p className="section-copy">{company.industry} company, established in {new Date(company.establishedAt).getFullYear()}. A little context for your next move.</p></div>
+    <dl className="facts-grid">{[["Annual revenue", compact(company.annualRevenue)], ["Net worth", compact(company.netWorth)], ["Previous close", `${money(s.previousClose)} cr`], ["Traded volume", `${s.volume.toLocaleString()} shares`], ["Recorded low", `${money(s.allTimeLow)} cr`], ["Recorded high", `${money(s.allTimeHigh)} cr`]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+  </section>;
 }
 
-
-export function CurrentPriceInfo({ company, change }: CurrenPriceProps) {
-  return (
-    <div className="price-summary">
-      <div>
-        <div className="text-5xl font-mono">
-          {(company.stock.currentPrice).toFixed(2)}
-        </div>
-        <div className={`text-sm mt-2 font-mono ${movementClass(change)}`}>
-          {signed(change)}% today
-        </div>
-      </div>
-      <div>
-        <div className="flex flex-col justify-center items-center">
-          <div>
-            Day Range
-          </div>
-          <div className="flex flex-row justify-center items-center">
-            <p>{(company.stock.dayLow).toFixed(2)}</p>
-            <div className="border-2 w-40 h-1 border-gray-400 border-dashed ml-4 mr-4 relative">
-              <div className="absolute top-1/2 -translate-y-1/2 w-3 h-3 bg-black rounded-full"
-                style={{
-                  left: `${dayRangePosition(
-                    company.stock.currentPrice,
-                    company.stock.dayHigh,
-                    company.stock.dayLow
-                  )}%`
-                }}
-              >
-              </div>
-            </div>
-            <p>{(company.stock.dayHigh).toFixed(2)}</p>
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-export function AnalyticalMetrics({ company }: CompanyWithStockDTOProp) {
-  return (
-    <>
-      <p className="pb-5 text-4xl font-bold">Overview</p>
-      <div className="grid grid-cols-6 gap-x-5 gap-y-2">
-        {statisticalData(company).map((option) => {
-          return (
-            <Fragment key={option.field} >
-              <p className="text-gray-500">{option.field}</p>
-              <p className="font-semibold text-right">{(option.value).toFixed(2)}</p>
-            </Fragment>
-          );
-        })}
-      </div>
-    </>
-  )
-}
-
-export function TradePanel({ company }: CompanyWithStockDTOProp) {
-  type BuyStep = "idle" | "input" | "confirm" | "processing" | "success";
-  type SellStep = BuyStep;
-  const [buyStep, setBuyStep] = useState<BuyStep>("idle");
-  const [sellStep, setSellStep] = useState<SellStep>("idle");
-  const [quantity, setQuantity] = useState<number>(0);
+export function TradePanel({ company }: Props) {
+  const [side, setSide] = useState<"buy" | "sell">("buy");
+  const [step, setStep] = useState<"input" | "review" | "processing" | "success">("input");
+  const [quantity, setQuantity] = useState("1");
   const [user, setUser] = useState<userDTO>();
-  const [error, setError] = useState<string | Error>("");
-  const [balance, setBalance] = useState<number>();
-  const [portfolio, setPortfolio] = useState<PortfolioItemDTO>();
-  const [loading, setLoading] = useState<boolean>(true);
-
+  const [portfolio, setPortfolio] = useState<PortfolioItemDTO | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const [receipt, setReceipt] = useState({ quantity: 0, total: 0 });
+  const submitting = useRef(false);
+  const title = useRef<HTMLHeadingElement>(null);
   const stockId = company.stock.stockId;
-
-  const loadTradeData = useCallback(async () => {
-    try {
-      setError("");
-      setLoading(true);
-
-      const userData = await getUser();
-      setUser(userData);
-      setBalance(userData.balance);
-
-      const portfolioData = await getSingleStockPortfolio(stockId);
-      setPortfolio(portfolioData);
-      setError("");
-      return true;
-    } catch (err) {
-      if (err instanceof Error) {
-        setError(err);
-      } else {
-        setError("Could not fetch user data");
-      }
-      return false;
-    } finally {
-      setLoading(false);
-    }
-  }, [stockId]);
-
-
+  const signedIn = Boolean(localStorage.getItem("token"));
   useEffect(() => {
-    loadTradeData();
-  }, [loadTradeData]);
-
-
-  if (loading) {
-    return (
-      <div className="trade-panel flex flex-col">
-        <p> Loading trading data... </p>
-      </div>);
-  }
-
-  if (!user) {
-    return (
-      <div className="trade-panel flex flex-col">
-        <p> Could not find user... </p>
-      </div>);
-  }
-
-
-  const totalCost = quantity * company.stock.currentPrice;
-  const currentBalance = balance ?? user.balance;
-  const remainingBalance = currentBalance - totalCost;
-  const errorMessage = error instanceof Error ? error.message : error;
-
-  function handleStartSell() {
-    if (!portfolio) {
-      setError("You dont currently own any Stock of this company!")
-      return;
-    }
-    setSellStep("input");
-    setError("");
-    setQuantity(portfolio?.quantity);
-  }
-
-  function handleStartBuy() {
-    setError("");
-    setQuantity(1);
-    setBuyStep("input");
-  }
-
-  function handleNextFromInputSell() {
-    if (quantity <= 0 || (portfolio && quantity > portfolio.quantity)) {
-      setError("Enter valid quantity");
-      return;
-    }
-    setError("");
-    setSellStep("confirm");
-  }
-
-  async function handleConfirmSell(action: string) {
+    let active = true;
+    if (!signedIn) { setLoading(false); return; }
+    setLoading(true);
+    Promise.all([getUser(), getSingleStockPortfolio(stockId)]).then(([u, p]) => { if (active) { setUser(u); setPortfolio(p); setError(""); } }).catch(() => { if (active) setError("Couldn't load your balance and shares. Please retry or sign in again."); }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [stockId, signedIn, attempt]);
+  useEffect(() => { if (step !== "input") title.current?.focus(); }, [step]);
+  const qty = Number(quantity);
+  const total = qty * company.stock.currentPrice;
+  const owned = portfolio?.quantity ?? 0;
+  const limit = side === "buy" ? Math.floor((user?.balance ?? 0) / company.stock.currentPrice) : owned;
+  const valid = Number.isSafeInteger(qty) && qty > 0 && qty <= limit && Number.isFinite(total);
+  const pnl = portfolio?.avgBuyPrice != null ? (company.stock.currentPrice - portfolio.avgBuyPrice) * qty : null;
+  function reset() { setStep("input"); setQuantity("1"); setError(""); }
+  async function execute() {
+    if (submitting.current || !valid) return;
+    submitting.current = true; setError(""); setStep("processing");
     try {
-      setSellStep("processing");
-      await tradeStock({ stockId, quantity, action });
-      const refreshed = await loadTradeData();
-      if (!refreshed) {
-        setError("Trade succeeded, but refresh failed");
-      }
-      setSellStep("success");
-    } catch (err) {
-      setError("Trade Failed");
-      setSellStep("confirm");
-      return console.error(err);
-    }
+      const result = await tradeStock({ stockId, quantity: qty, action: side });
+      setReceipt({ quantity: result.quantity, total: side === "buy" ? result.totalCost : result.totalRevenue });
+      setStep("success");
+      try { const [u, p] = await Promise.all([getUser(), getSingleStockPortfolio(stockId)]); setUser(u); setPortfolio(p); }
+      catch { setUser(undefined); setError("Trade completed. Refresh your account before making another trade."); }
+    } catch { setError("Trade couldn't be confirmed. Check your trade journal and balance before trying again."); setStep("review"); }
+    finally { submitting.current = false; }
   }
-
-  function handleBackToIdle() {
-    setError("");
-    setQuantity(0);
-    setBuyStep("idle");
-    setSellStep("idle");
-  }
-
-  function handleNextFromInput() {
-    if (quantity <= 0) {
-      setError("Enter a Valid Quantity");
-      return;
-    }
-    if (remainingBalance < 0) {
-      setError("Not enough Balance");
-      return;
-    }
-    setError("");
-    setBuyStep("confirm");
-  }
-
-  async function handleConfirmBuy(action: string) {
-    try {
-      setBuyStep("processing");
-      await tradeStock({ stockId, quantity, action });
-      const refreshed = await loadTradeData();
-      if (!refreshed) {
-        setError("Trade succeeded, but refresh failed");
-      }
-
-      setBuyStep("success");
-    } catch (err) {
-      setError("Trade Failed");
-      setBuyStep("confirm");
-      return console.error(err);
-    }
-  }
-
-
-  if (buyStep === "idle" && sellStep === "idle") {
-    return (
-      <div className="trade-panel flex flex-col">
-        <button onClick={handleStartBuy}
-          className="border-2 rounded-sm bg-green-500 p-2 pr-10 pl-10 cursor-pointer mb-5"
-        > Buy </button>
-        <button onClick={handleStartSell}
-          className="border-2 rounded-sm bg-red-500 p-2 pr-10 pl-10 cursor-pointer mt-5"
-        > Sell </button>
-        {errorMessage && <p className="text-red-500 text-center text-8 pb-1 pt-1">{errorMessage}</p>}
-      </div>
-    );
-  }
-
-  if (sellStep === "input") {
-    return (
-      <div className="trade-panel flex flex-col">
-        <p className="pb-5 text-center"> Sell {company.companyName} Stocks</p>
-        <div className="flex justify-between border-b-2 border-gray-400/35">
-          <p > Bought At : </p>
-          <p> {(portfolio?.avgBuyPrice)?.toFixed(2)} </p>
-        </div>
-        <div className="flex justify-between border-b-2 border-gray-400/35 ">
-          <p> Selling At : </p>
-          <p> {(company.stock.currentPrice).toFixed(2)} </p>
-        </div>
-        <div className="flex justify-between border-b-2 border-gray-400/35">
-          <p className="pr-2"> Quantity : </p>
-          <input
-            className="w-10 border text-center rounded-sm"
-            aria-label="Number of shares" min={1}
-            step={1}
-            type="number"
-            value={quantity}
-            onChange={(e) => setQuantity(Number(e.target.value))}
-          />
-        </div>
-        <div className="flex justify-between border-b-2 border-gray-400/35">
-          <p> Total : </p>
-          <p> {(totalCost).toFixed(2)} </p>
-        </div>
-        {errorMessage && <p className="text-red-500 text-center text-8 pb-1 pt-1">{errorMessage}</p>}
-        <button className="border rounded-sm bg-red-400 mb-2 mt-1 cursor-pointer" onClick={handleBackToIdle}> Back </button>
-        <button className="border rounded-sm bg-green-400 cursor-pointer" onClick={handleNextFromInputSell}> Proceed </button>
-      </div>
-    );
-  }
-
-  if (buyStep === "input") {
-    return (
-      <div className="trade-panel flex flex-col">
-        <p className="pb-5 text-center"> Buy {company.companyName} Stocks</p>
-        <div className="flex justify-between border-b-2 border-gray-400/35">
-          <p > Current Balance : </p>
-          <p> {currentBalance} </p>
-        </div>
-        <div className="flex justify-between border-b-2 border-gray-400/35 ">
-          <p> Buying At : </p>
-          <p> {(company.stock.currentPrice).toFixed(2)} </p>
-        </div>
-        <div className="flex justify-between border-b-2 border-gray-400/35">
-          <p className="pr-2"> Quantity : </p>
-          <input
-            className="w-10 border text-center rounded-sm"
-            aria-label="Number of shares" min={1}
-            step={1}
-            type="number"
-            value={quantity}
-            onChange={(e) => setQuantity(Number(e.target.value))}
-          />
-        </div>
-        <div className="flex justify-between border-b-2 border-gray-400/35">
-          <p> Total : </p>
-          <p> {(totalCost).toFixed(2)} </p>
-        </div>
-        <div className="flex justify-between border-b-2 border-gray-400/35">
-          <p> Remaining Balance : </p>
-          <p> {(remainingBalance).toFixed(2)} </p>
-        </div>
-        {errorMessage && <p className="text-red-500 text-center text-8 pb-1 pt-1">{errorMessage}</p>}
-        <button className="border rounded-sm bg-red-400 mb-2 mt-1 cursor-pointer" onClick={handleBackToIdle}> Back </button>
-        <button className="border rounded-sm bg-green-400 cursor-pointer" onClick={handleNextFromInput}> Proceed </button>
-      </div>
-    );
-  }
-
-  if (sellStep === "confirm") {
-    return (
-      <div className="trade-panel flex flex-col">
-        <p className="pb-5 text-center"> Confirmation : </p>
-        <div className="flex justify-between border-b-2 border-gray-400/35">
-          <p> Name : </p>
-          <p> {company.companyName} </p>
-        </div>
-        <div className="flex justify-between border-b-2 border-gray-400/35">
-          <p> Quantity : </p>
-          <p> {quantity} </p>
-        </div>
-        <div className="flex justify-between border-b-2 border-gray-400/35">
-          <p> Total : </p>
-          <p> {(totalCost).toFixed(2)} </p>
-        </div>
-        {errorMessage && <p className="text-red-500 text-center text-8 pb-1 pt-1">{errorMessage}</p>}
-        <button className="border rounded-sm bg-green-400 cursor-pointer mt-2" onClick={() => handleConfirmSell("sell")}> Confirm </button>
-        <button className="border rounded-sm cursor-pointer mt-1" onClick={() => setSellStep("input")}> Back </button>
-        <button className="border rounded-sm cursor-pointer mt-1" onClick={handleBackToIdle}> Cancel </button>
-      </div>
-    );
-  }
-
-  if (buyStep === "confirm") {
-    return (
-      <div className="trade-panel flex flex-col">
-        <p className="pb-5 text-center"> Confirmation : </p>
-        <div className="flex justify-between border-b-2 border-gray-400/35">
-          <p> Name : </p>
-          <p> {company.companyName} </p>
-        </div>
-        <div className="flex justify-between border-b-2 border-gray-400/35">
-          <p> Quantity : </p>
-          <p> {quantity} </p>
-        </div>
-        <div className="flex justify-between border-b-2 border-gray-400/35">
-          <p> Total : </p>
-          <p> {(totalCost).toFixed(2)} </p>
-        </div>
-        <div className="flex justify-between border-b-2 border-gray-400/35">
-          <p> Remaining Balance : </p>
-          <p> {(remainingBalance).toFixed(2)} </p>
-        </div>
-        {errorMessage && <p className="text-red-500 text-center text-8 pb-1 pt-1">{errorMessage}</p>}
-        <button className="border rounded-sm bg-green-400 cursor-pointer mt-2" onClick={() => handleConfirmBuy("buy")}> Confirm </button>
-        <button className="border rounded-sm cursor-pointer mt-1" onClick={() => setBuyStep("input")}> Back </button>
-        <button className="border rounded-sm cursor-pointer mt-1" onClick={handleBackToIdle}> Cancel </button>
-      </div>
-    );
-  }
-
-  if (sellStep === "processing") {
-    return (
-      <div className="trade-panel flex flex-col">
-        <p> Processing trade... </p>
-      </div>)
-  }
-
-  if (buyStep === "processing") {
-    return (
-      <div className="trade-panel flex flex-col">
-        <p> Processing trade... </p>
-      </div>
-    )
-  }
-
-  return (
-    <div className="trade-panel flex flex-col">
-      <p className="text-center"> Trade successful ! </p>
-      <button className="border rounded-sm cursor-pointer mt-2" onClick={handleBackToIdle}> Back </button>
-    </div>
-  );
+  return <aside className="trade-ticket" aria-label="Trade shares" aria-busy={loading || step === "processing"}>
+    <p className="eyebrow">YOUR NEXT MOVE / {company.stock.tickerSymbol}</p>
+    <h2 ref={title} tabIndex={-1}>{step === "success" ? "Move made." : step === "processing" ? "Placing your trade..." : step === "review" ? "Review your move" : "Make it yours."}</h2>
+    {!signedIn ? <><p className="section-copy">Back this company or take your profits. Sign in to trade with game credits.</p><Link className="button ticket-primary" to="/home/signin">Sign in to trade</Link><Link className="ticket-link" to="/home/register">New here? Join the game</Link></> : loading ? <p role="status" className="section-copy">Getting your balance and shares...</p> : step === "success" ? <div role="status"><p className="receipt-mark" aria-hidden="true">✓</p><p>{side === "buy" ? "Bought" : "Sold"} {receipt.quantity} {company.stock.tickerSymbol} shares.</p><dl className="ticket-summary"><div><dt>{side === "buy" ? "Paid" : "Received"}</dt><dd>{money(receipt.total)} cr</dd></div></dl><button className="ticket-primary" onClick={reset}>Another move</button><Link className="ticket-link" to="/user/transactions">View trade journal →</Link></div> : !user ? <><p className="section-copy">Your account isn't ready yet.</p><button onClick={() => setAttempt(a => a + 1)}>Retry account</button><Link className="ticket-link" to="/home/signin">Sign in again</Link></> : <>
+      <ol className="trade-progress" aria-label="Trade progress"><li className={step === "input" ? "current" : ""}>01 Quantity</li><li className={step === "review" ? "current" : ""}>02 Review</li><li className={step === "processing" ? "current" : ""}>03 Place</li></ol>
+      {step === "input" && <><div className="trade-tabs" role="group" aria-label="Trade action">{(["buy", "sell"] as const).map(action => <button key={action} aria-pressed={side === action} onClick={() => { setSide(action); setQuantity("1"); setError(""); }}>{action === "buy" ? "Buy shares" : "Sell shares"}</button>)}</div>
+      <div className="ticket-account"><span>Available <strong>{money(user.balance)} cr</strong></span><span>You own <strong>{owned} shares</strong></span></div>
+      <label className="quantity-label" htmlFor="trade-quantity">Number of shares</label><div className="quantity-control"><button aria-label="Decrease quantity" disabled={qty <= 1 || !Number.isFinite(qty)} onClick={() => setQuantity(String(qty - 1))}>−</button><input id="trade-quantity" type="number" inputMode="numeric" min="1" max={limit} step="1" value={quantity} onChange={e => setQuantity(e.target.value)} /><button aria-label="Increase quantity" disabled={qty >= limit || !Number.isFinite(qty)} onClick={() => setQuantity(String(qty + 1))}>+</button></div>
+      <div className="quantity-presets">{[1, 5, 10].map(n => <button key={n} disabled={n > limit} onClick={() => setQuantity(String(n))}>{n}</button>)}<button disabled={limit < 1} onClick={() => setQuantity(String(limit))}>Max {limit}</button></div>
+      {limit === 0 && <p className="section-copy">{side === "sell" ? "No shares to sell yet. Buy some to start your position." : "You don't have enough credits for one share."}</p>}</>}
+      <dl className="ticket-summary">{step !== "input" && <div><dt>{side === "buy" ? "Buying" : "Selling"}</dt><dd>{qty} {company.stock.tickerSymbol}</dd></div>}<div><dt>Price per share</dt><dd>{money(company.stock.currentPrice)} cr</dd></div><div className="ticket-total"><dt>Estimated {side === "buy" ? "cost" : "proceeds"}</dt><dd>{money(Number.isFinite(total) && qty > 0 ? total : 0)} cr</dd></div>{side === "sell" && pnl !== null && qty > 0 && <div><dt>Estimated profit / loss</dt><dd className={movementClass(pnl)}>{signed(pnl)} cr</dd></div>}<div><dt>Credits after trade</dt><dd>{valid ? money(user.balance + (side === "buy" ? -total : total)) : "—"}</dd></div></dl>
+      <p className="chart-caption">Market order · The final price is set when your trade executes.</p>
+      {step === "input" ? <button className="ticket-primary" disabled={!valid} onClick={() => { setError(""); setStep("review"); }}>Review {side} →</button> : step === "review" ? <><button className="ticket-primary" disabled={!valid} onClick={execute}>Confirm {side} · {qty} shares</button>{!valid && <p role="alert" className="loss">Your quote or available balance changed. Edit this trade.</p>}<div className="ticket-secondary"><button onClick={() => setStep("input")}>Edit quantity</button><button onClick={reset}>Cancel</button></div></> : <p role="status" className="section-copy">Sending your order. Please wait...</p>}
+    </>}
+    {error && <p role="alert" className="ticket-error">{error}</p>}
+  </aside>;
 }
