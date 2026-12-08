@@ -16,5 +16,6 @@ export async function getMarketClock(_req : Request, res : Response) {
     return res.status(404).json({ error: "Can not get Market clock " })
   }
 
-  return res.status(200).json(marketClock);
+  res.setHeader("Cache-Control", "no-store");
+  return res.status(200).json({ ...marketClock, serverTime: new Date().toISOString(), tickMs: Number(process.env.MARKET_TICK_MS ?? 5000) });
 }

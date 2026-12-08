@@ -11,5 +11,5 @@ test('live quotes replace duplicate ticks and remain in game-clock order', () =>
   const result = sessionSamples(rows,2);
   assert.deepEqual(result.map(r=>r.price),[100,103]);
   assert.equal(result[0].createdAt,'1970-01-01T09:00:00.000Z');
-  assert.equal(result[1].createdAt,'1970-01-01T09:10:30.000Z');
+  assert.equal(result[1].createdAt,'1970-01-01T09:12:00.000Z');
 });

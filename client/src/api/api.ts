@@ -168,6 +168,8 @@ export type PortfolioItemDTO = {
 }
 
 export type marketClockDTO = {
+  serverTime?: string
+  tickMs?: number
   id : number
   currentPhase : string
   currentMarketTick : number
