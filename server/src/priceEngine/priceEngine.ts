@@ -43,7 +43,7 @@ export async function priceEngine() {
       if (result.event) await tx.marketEvent.create({ data: { stockId: stock.stockId, ...result.event } });
       // Sparse chart snapshots, not a permanent record of every engine tick.
       if (tick % 12 === 0 || result.event) {
-        await tx.priceHistory.create({ data: { stockId: stock.stockId, price: result.price } });
+        await tx.priceHistory.create({ data: { stockId: stock.stockId, price: result.price, gameDay: day, gameTick: tick } });
       }
     }
     if (newDay) {

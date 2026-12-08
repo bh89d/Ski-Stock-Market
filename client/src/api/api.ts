@@ -127,6 +127,8 @@ export type StockDTO = {
 }
 
 export type stockHistoryDTO = {
+  gameDay?: number | null
+  gameTick?: number | null
   price: number
   createdAt: string
 }

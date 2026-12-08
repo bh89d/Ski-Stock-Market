@@ -26,7 +26,7 @@ export const getStockHistory = async(req: Request, res: Response) => {
     orderBy: {createdAt: 'desc'},
     take: 1440,
     select: { 
-      price :true, 
+      price :true, gameDay: true, gameTick: true,
       createdAt: true}
   });
 

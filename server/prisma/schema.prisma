@@ -79,6 +79,9 @@ model priceHistory{
   stockId String
   price Float 
   createdAt DateTime @default(now())
+  gameDay Int?
+  gameTick Int?
+  @@index([stockId, gameDay, gameTick])
 
   //relations
   stockid Stock @relation(fields: [stockId], references: [stockId])

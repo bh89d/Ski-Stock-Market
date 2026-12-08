@@ -1,24 +1,38 @@
 import { useState, useEffect } from "react";
-import { getStockHistory, type stockHistoryDTO } from "../api/api";
+import { getStockHistory, type stockHistoryDTO, type companyWithStockDTO, type marketClockDTO } from "../api/api";
 import { PriceChart } from "./priceChart";
+import { movementClass, signed } from "../utils/priceDisplay";
+import { sessionSamples } from "../utils/sessionSamples";
 
-export function RenderGraph({ stockId }: { stockId: string }) {
+export function RenderGraph({ company, clock }: { company: companyWithStockDTO; clock: marketClockDTO }) {
   const [samples, setSamples] = useState<stockHistoryDTO[]>([]);
+  const [observed, setObserved] = useState<stockHistoryDTO[]>([]);
   const [error, setError] = useState(false);
+  const stock = company.stock;
+  useEffect(() => {
+    if (clock.currentPhase === "CLOSED") return;
+    const tick = Math.max(0, clock.currentMarketTick - 1);
+    setObserved(rows => [...rows.filter(r => r.gameTick !== tick && r.gameDay === clock.days), {price: stock.currentPrice, createdAt: clock.currentTime, gameDay: clock.days, gameTick: tick}]);
+  }, [clock.currentMarketTick, clock.days, clock.currentPhase, clock.currentTime, stock.currentPrice]);
   useEffect(() => {
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
-    setSamples([]); setError(false);
     async function refresh() {
       try {
-        const history = await getStockHistory(stockId);
+        const history = await getStockHistory(stock.stockId);
         if (!Array.isArray(history)) throw new Error("Invalid history");
         if (active) { setSamples(history); setError(false); }
       } catch { if (active) setError(true); }
-      finally { if (active) timer = setTimeout(refresh, 15000); }
+      finally { if (active) timer = setTimeout(refresh, 10000); }
     }
     void refresh();
     return () => { active = false; clearTimeout(timer); };
-  }, [stockId]);
-  return <div>{error && <p role="status" className="chart-caption">Price history could not refresh. Reconnecting...</p>}<PriceChart samples={samples} /></div>;
+  }, [stock.stockId, clock.days]);
+  const today = sessionSamples([...samples, ...observed], clock.days);
+  const first = today[0]?.price;
+  const move = first ? (stock.currentPrice / first - 1) * 100 : null;
+  const position = stock.dayHigh > stock.dayLow ? Math.max(0,Math.min(100,(stock.currentPrice-stock.dayLow)/(stock.dayHigh-stock.dayLow)*100)) : 50;
+  return <div className="live-column">{error && <p role="status" className="chart-caption">History couldn't refresh. Showing available quotes.</p>}<PriceChart samples={today} gameDay={clock.days} />
+    <section className="session-insight" aria-label="Today's session"><div className="chart-toolbar"><h2>Today's pulse</h2><span className="eyebrow">DAY {clock.days} / {clock.currentPhase}</span></div><dl className="pulse-grid"><div><dt>Since first sample</dt><dd className={move === null ? "neutral" : movementClass(move)}>{move === null ? "—" : `${signed(move)}%`}</dd></div><div><dt>Session range</dt><dd>{(stock.dayHigh-stock.dayLow).toFixed(2)} cr</dd></div><div><dt>Below session high</dt><dd>{stock.dayHigh > 0 ? ((stock.dayHigh-stock.currentPrice)/stock.dayHigh*100).toFixed(2) : "0.00"}%</dd></div></dl><p className="eyebrow">CURRENT PRICE WITHIN TODAY'S RANGE</p><div className="pulse-meter"><span style={{width:`${position}%`}} /></div><div className="range-labels"><span>{stock.dayLow.toFixed(2)} <small>Session low</small></span><span>{stock.dayHigh.toFixed(2)} <small>Session high</small></span></div><p className="section-copy">{position > 75 ? "Trading near today's high." : position < 25 ? "Trading near today's low." : "Trading in the middle of today's range."} {today.length} observed quotes this session. A new game day starts a fresh live chart.</p></section>
+  </div>;
 }
