@@ -20,6 +20,9 @@ test("low/high extremes produce reason-backed corrective moves", () => {
   assert.ok(low.event?.reason); assert.ok(high.event?.reason);
   assert.equal(recoveryEvents.length, 5); assert.equal(coolingEvents.length, 5);
 });
+test('ordinary quotes are not pulled toward their starting price without a market signal',()=>{
+ for(const price of [70,100,150])assert.equal(nextPrice(100,price,initial,'OPEN',0,()=>.5).price,price);
+});
 test("events persist, expire, and respect cooldowns", () => {
   let state = initial;
   let count = 0;

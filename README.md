@@ -225,7 +225,7 @@ additional local engine against the live database while the hosted one runs.
   existing total return and price bounds. This is simulated liquidity, not an
   exchange matching engine; bots do not appear on player leaderboards.
 - Ordinary positive/negative headlines may occur between corrective events.
-  Influence lasts 15?45 trading ticks or until market close; no future news is
+  Influence lasts 15-45 trading ticks or until market close; no future news is
   exposed to bots. The execution tape is trimmed to the most recent 2,000 bot trades every
   12 ticks, not retained as an unbounded per-tick price log. The newsroom exposes recent activity and the current leaderboard.
 
@@ -271,9 +271,19 @@ day only. Earlier sparse history is preserved but is not backfilled into candles
   Retrying a request does not duplicate execution. All fills enter the ledger
   and contribute to candle volume.
 - Run npm run simulate in server for three reproducible thirty-day simulations
-  with 1,200 finite-budget bots (no database access). The weaker mean reversion
-  reduces, but does not eliminate, the value strategy's advantage. This is a
-  balancing diagnostic, not evidence of equal strategy performance.
+  with 1,200 finite-budget bots (no database access). Automatic mean reversion now acts only outside the recovery/cooling thresholds,
+  rather than pulling all ordinary quotes to their known starting price.
+  Value strategies still have a substantial advantage in this bounded, simulated-
+  liquidity game; the diagnostic does not establish equal strategy performance.
+- The simulator includes sector news and lexicographically ordered bot cohorts,
+  matching the live batch selection. Set SIM_DAYS (1-365) and SIM_SEEDS (up to
+  twenty comma-separated integers) to vary the run. It asserts finite cash,
+  nonnegative inventory, bounded quotes and daily liquidity for every company,
+  and reports empty five-minute trading buckets and ten-day checkpoints.
+  Six 180-day candidate runs had no empty trading buckets; the original three
+  comparison seeds reduced news-following losses from 76-83% to 35-48%. Value
+  bots still returned 453-512% over those 180-day candidate runs. These are
+  synthetic test outcomes, not live-player performance or fairness guarantees.
 - verify:gameplay also checks reservations, duplicate placement/fill, stop gaps,
   day expiry and stale-quote rejection, inside its rolled-back transaction.
 

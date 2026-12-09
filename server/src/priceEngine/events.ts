@@ -95,8 +95,12 @@ export function nextPrice(base: number, current: number, state: EngineState, pha
   const volatility = clamp(finite(state.volatility, 0.004), 0.001, 0.012);
   const liquidity = clamp(finite(state.liquidityFactor, 1), 0.5, 1.5);
   const damping = phase === "OPEN" ? 1 : phase === "PRE_MARKET" ? 0.3 : phase === "AFTER_HOURS" ? 0.2 : 0;
-  // Mean reversion works between events; narrative events add a temporary directional impulse.
-  const reversion = clamp(-Math.log(ratio) * 0.0006, -0.004, 0.004);
+  // Let ordinary prices discover their direction. Automatic reversion is only
+  // an extreme-price safeguard, not a constant pull toward a known starting price.
+  const reversion = ratio < PRICE_RULES.recoveryRatio
+    ? clamp(Math.log(PRICE_RULES.recoveryRatio / ratio) * 0.003, 0, 0.004)
+    : ratio > PRICE_RULES.coolingRatio
+      ? clamp(-Math.log(ratio / PRICE_RULES.coolingRatio) * 0.003, -0.004, 0) : 0;
   const impulse = eventDirection * eventStrength * (event ? 0.012 : 0.003 * Math.min(1,eventTicksLeft / PRICE_RULES.eventTicks));
   const move = clamp((clamp(finite(noise, 0), -3, 3) * volatility * volatilityMultiplier * liquidity + drift + reversion + impulse + clamp(finite(orderPressure,0),-.003,.003)) * damping, -PRICE_RULES.maxReturn, PRICE_RULES.maxReturn);
   const newPrice = clamp(Math.round(price * (1 + move) * 100) / 100, floor, ceiling);
