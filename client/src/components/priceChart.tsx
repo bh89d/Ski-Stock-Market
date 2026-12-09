@@ -1,13 +1,13 @@
 import { useId, useState } from "react";
-import { toCandles, type PriceSample } from "../utils/candles";
+import { toCandles, aggregateCandles, type Candle, type PriceSample } from "../utils/candles";
 import { movementClass } from "../utils/priceDisplay";
 
-export function PriceChart({ samples, gameDay, trades = [] }: { samples: PriceSample[]; gameDay?: number; trades?: {time:number;price:number;action:string;quantity:number}[] }) {
+export function PriceChart({ samples, gameDay, recorded, trades = [] }: { samples: PriceSample[]; gameDay?: number; recorded?:Candle[]; trades?: {time:number;price:number;action:string;quantity:number}[] }) {
   const gradient = useId();
   const [mode, setMode] = useState<"candles" | "line">("candles");
   const [minutes, setMinutes] = useState(5);
   const [selected, setSelected] = useState<number>();
-  const candles = toCandles(samples, minutes * 60000);
+  const candles = recorded ? aggregateCandles(recorded,minutes*60000) : toCandles(samples, minutes * 60000);
   const active = candles.find(candle => candle.time === selected) ?? candles.at(-1);
   const width = 760, height = 380, left = 65, right = 55, top = 24, bottom = 36;
   const min = Math.min(...candles.map(c => c.low)), max = Math.max(...candles.map(c => c.high));
@@ -40,7 +40,8 @@ export function PriceChart({ samples, gameDay, trades = [] }: { samples: PriceSa
         {trades.slice(-20).map((trade,i)=>{const bucket=Math.floor(trade.time/(minutes*60000))*minutes*60000;const candle=candles.find(c=>c.time===bucket);if(!candle)return null;return <g key={i} className="trade-marker" role="img" aria-label={`${trade.action} ${trade.quantity} shares at ${trade.price.toFixed(2)}`}><title>{trade.action} {trade.quantity} at {trade.price.toFixed(2)} cr</title><circle cx={x(bucket)} cy={Math.max(top+10,Math.min(height-bottom-10,y(trade.price)))} r="9" fill="#eee8d5" stroke="#171610"/><text x={x(bucket)} y={Math.max(top+10,Math.min(height-bottom-10,y(trade.price)))+4} textAnchor="middle" style={{fill:'#171610',fontSize:10,fontWeight:700}}>{trade.action==='BUY'?'B':'S'}</text></g>;})}
         {[...new Set([0, Math.floor((candles.length - 1) / 2), candles.length - 1])].map(i => <text key={i} x={x(candles[i].time)} y={height - 10} textAnchor="middle">{timeLabel(candles[i].time)}</text>)}
       </svg>
-      <p className="chart-caption">{minutes}-minute game-clock candles · Current day only · Empty intervals compressed. Based on recorded and live observed quotes, not every tick. The latest candle is still forming while the market is open.</p>
+      {recorded && <div className="volume-chart"><div className="ohlc-readout"><span>VOLUME / {active.volume?.toLocaleString()??0} SHARES</span><span>{active.trades??0} executed trades in selected candle</span></div><svg viewBox={`0 0 ${width} 90`} role="img" aria-label="Executed share volume per candle">{candles.map(c=>{const bar=(c.volume??0)/Math.max(1,...candles.map(v=>v.volume??0))*62;return <rect key={c.time} className={movementClass(c.close-c.open)} x={x(c.time)-Math.max(2,slot*.7)/2} y={70-bar} width={Math.max(2,slot*.7)} height={bar} fill="currentColor" opacity={active.time===c.time?1:.55}><title>{timeLabel(c.time)}: {c.volume??0} shares in {c.trades??0} trades</title></rect>;})}<text x={left} y="87" fill="#b9b19e" fontSize="10">Executed shares · bot + player trades</text></svg></div>}
+      <p className="chart-caption">{minutes}-minute game-clock candles · Current day only · Empty intervals compressed. {recorded?'OHLC includes every engine price update; volume counts executed bot and player shares.':'Showing sampled quotes while full candles connect.'} The latest candle is still forming while the market is open.</p>
     </> : <p className="empty-state">Waiting for recorded prices. Candles will appear as the game runs.</p>}
   </section>;
 }

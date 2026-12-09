@@ -196,6 +196,11 @@ h2 { font-size: 25px; }
 @media(max-width:760px) { .player-score { grid-template-columns: repeat(2,minmax(0,1fr)); } .player-score > div { border-bottom: 1px solid #514d40; } .round-row { grid-template-columns: 1fr 1fr; } .strategy-grid { grid-template-columns: 1fr 1fr; } .bot-tape article { grid-template-columns: 1fr 1fr; } .bot-tape article > p { grid-column: 1 / -1; } .game-nav { overflow-x: auto; } }
 @media(max-width:480px) { .strategy-grid { grid-template-columns: 1fr; } .account-menu summary { font-size: 10px; max-width: 160px; } }
 .live-column { display: flex; flex-direction: column; gap: 24px; }
+.volume-chart { border-top: 1px solid #37342b; padding-top: 12px; }
+.volume-chart svg { width: 100%; display: block; max-height: 120px; }
+.session-flow { display: flex; flex-wrap: wrap; gap: 20px 40px; border-top: 1px solid #514d40; padding: 16px 0; margin-bottom: 10px; }
+.session-flow dt { font: 11px monospace; color: #b9b19e; margin-bottom: 8px; }
+.session-flow dd { font: 20px monospace; }
 .live-column .candle-chart { min-height: 300px; }
 .live-column .price-chart { border-bottom: 1px solid #514d40; padding-bottom: 18px; }
 .session-insight { flex: 1; padding: 20px 24px; background: #201f18; border: 1px solid #514d40; }

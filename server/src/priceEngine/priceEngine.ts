@@ -5,6 +5,8 @@ import { nextPrice } from "./events";
 import { runBots } from "../game/bots";
 import { syncRounds } from "../game/rounds";
 import { ENGINE_LOCK } from "../game/rules";
+import { recordCandles, type CandleUpdate } from "../game/candles";
+import type { BotFlow } from "../game/bots";
 
 // Shared with the reset command. One writer per database, including multiple server instances.
 export { ENGINE_LOCK } from "../game/rules";
@@ -22,7 +24,8 @@ export async function priceEngine() {
     if (newDay) { tick = 0; day += 1; phase = marketPhase.OPEN; }
     if (tick === 420) phase = marketPhase.CLOSED;
     if (newDay || tick % 60 === 0 || tick === 420) await syncRounds(tx, day, tick);
-    const pressure = phase === marketPhase.CLOSED ? new Map<string,number>() : await runBots(tx, stocks, day, tick);
+    const flow = phase === marketPhase.CLOSED ? new Map<string,BotFlow>() : await runBots(tx, stocks, day, tick);
+    const candles:CandleUpdate[]=[];
     for (const stock of stocks) {
       if (tick === 420) {
         await tx.stock.update({ where: { stockId: stock.stockId }, data: { previousClose: stock.currentPrice } });
@@ -30,7 +33,9 @@ export async function priceEngine() {
       }
       const state = stock.activeStock[0];
       if (!state || phase === marketPhase.CLOSED) continue;
-      const result = nextPrice(stock.basePrice, stock.currentPrice, state, phase, gaussian(), Math.random, pressure.get(stock.stockId) ?? 0);
+      const activity=flow.get(stock.stockId)??{pressure:0,volume:0,trades:0};
+      const result = nextPrice(stock.basePrice, stock.currentPrice, state, phase, gaussian(), Math.random, activity.pressure);
+      candles.push({stockId:stock.stockId,gameDay:day,tick,open:stock.currentPrice,close:result.price,volume:activity.volume,trades:activity.trades});
       const opening = newDay || tick === 0;
       await tx.activeStock.update({
         where: { stockId: stock.stockId },
@@ -40,6 +45,7 @@ export async function priceEngine() {
         where: { stockId: stock.stockId },
         data: {
           currentPrice: result.price,
+          volume: {increment:activity.volume},
           dayHigh: Math.max(result.price, opening ? stock.currentPrice : stock.dayHigh),
           dayLow: Math.min(result.price, opening ? stock.currentPrice : stock.dayLow),
           allTimeHigh: Math.max(result.price, stock.allTimeHigh),
@@ -52,7 +58,9 @@ export async function priceEngine() {
         await tx.priceHistory.create({ data: { stockId: stock.stockId, price: result.price, gameDay: day, gameTick: tick } });
       }
     }
+    await recordCandles(tx,candles);
     if (newDay) {
+      await tx.marketCandle.deleteMany({where:{gameDay:{lt:day-30}}});
       const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
       await tx.priceHistory.deleteMany({ where: { createdAt: { lt: cutoff } } });
       await tx.marketEvent.deleteMany({ where: { createdAt: { lt: cutoff } } });

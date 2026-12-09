@@ -209,6 +209,21 @@ model BotTrade {
   @@index([createdAt])
 }
 
+model MarketCandle {
+  stockId String
+  gameDay Int
+  bucketTick Int
+  open Float
+  high Float
+  low Float
+  close Float
+  volume Int @default(0)
+  trades Int @default(0)
+  updates Int @default(0)
+  updatedAt DateTime @default(now())
+  @@id([stockId, gameDay, bucketTick])
+}
+
 enum industryType{
   EQUIPMENT
   APPAREL

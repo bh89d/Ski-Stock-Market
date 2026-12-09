@@ -1,6 +1,14 @@
 import { getStock } from "../services/marketState";
 import type { Response, Request } from "express";
 import prisma from "../config/db";
+export const getStockCandles=async(req:Request,res:Response)=>{
+  const stockId=req.params.id;
+  const day=Number(req.query.day);
+  if(typeof stockId!=="string" || !Number.isSafeInteger(day) || day<1)return res.status(400).json({error:"Valid stock and game day required"});
+  res.setHeader('Cache-Control','no-store');
+  const data=await prisma.marketCandle.findMany({where:{stockId,gameDay:day},orderBy:{bucketTick:'asc'}});
+  return res.json({data});
+};
 
 export const getStocks = async(_req: Request, res: Response) => {
   const stocks = getStock().map((stock) => ({

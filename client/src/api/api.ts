@@ -35,6 +35,8 @@ export async function getStockHistory(id: string) {
   const response = await api.get(`/stock/${id}/history`);
   return response.data.data;
 }
+export type MarketCandleDTO={stockId:string;gameDay:number;bucketTick:number;open:number;high:number;low:number;close:number;volume:number;trades:number;updates:number};
+export async function getStockCandles(id:string,day:number):Promise<MarketCandleDTO[]> {return (await api.get(`/stock/${id}/candles`,{params:{day}})).data.data;}
 
 export async function getSingleCompany(companyId: string) {
   const response = await api.get(`/company/${companyId}`);

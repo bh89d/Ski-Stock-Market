@@ -218,16 +218,16 @@ additional local engine against the live database while the hosted one runs.
 - Orders execute only while OPEN. One database advisory lock serializes player
   orders, engine updates and round transitions. Request IDs make retries
   idempotent. Player inventory and credits cannot go negative through an order.
-- 60 persistent bot agents have finite cash/inventory and six disclosed
-  strategies. Ten rotate into each six-tick batch. They react to already-active
+- 1,200 persistent bot agents have finite cash/inventory and six disclosed
+  strategies. 240 rotate into each engine tick; updates are batched in SQL. They react to already-active
   events, price momentum, reference value or inventory, with randomized
   participation. Net bot flow contributes at most +/-0.3% per batch, inside the
   existing total return and price bounds. This is simulated liquidity, not an
   exchange matching engine; bots do not appear on player leaderboards.
 - Ordinary positive/negative headlines may occur between corrective events.
   Influence expires after 30 trading ticks or market close; no future news is
-  exposed to bots. Bot executions are retained for seven real days, not per-tick
-  price logs. The newsroom exposes recent activity and the current leaderboard.
+  exposed to bots. The execution tape is trimmed to the most recent 2,000 bot trades every
+  12 ticks, not retained as an unbounded per-tick price log. The newsroom exposes recent activity and the current leaderboard.
 
 Deploy the migration with `npx prisma migrate deploy`, generate the Prisma
 client, then deploy backend and frontend. Do not reset prices for this update.
@@ -236,6 +236,14 @@ Run `npm test` and `npm run check` in `server`, and `npm run build` in `client`.
 the configured database, briefly taking the engine lock; it always rolls back
 its test accounts, orders, clock, rounds and bot changes. Never run another
 local price-engine process against the live database.
+
+## Persistent market candles
+
+Every engine price update and player execution contributes to a five-game-minute
+OHLCV candle. Candles store actual observed highs/lows and executed share volume,
+not inferred volume or manufactured ticks. Higher intervals aggregate OHLCV.
+Records are retained for 30 game days and the live chart requests the current
+day only. Earlier sparse history is preserved but is not backfilled into candles.
 
 ## Author
 

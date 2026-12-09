@@ -6,7 +6,8 @@ import prisma from '../config/db';
 import {ENGINE_LOCK} from '../game/rules';
 import {executeOrder} from '../game/orders';
 import {syncRounds} from '../game/rounds';
-import {runBots} from '../game/bots';
+import {runBots,BOT_COUNT,ensureBots} from '../game/bots';
+import {recordCandles} from '../game/candles';
 import type {activeStock} from '@prisma/client';
 const rollback=new Error('ROLLBACK_GAMEPLAY_TEST');
 try {
@@ -26,6 +27,12 @@ try {
   await assert.rejects(()=>executeOrder(tx,user.userId,stock.stockId,3,'SELL',randomUUID()),/don't own/);
   await executeOrder(tx,user.userId,stock.stockId,2,'SELL',randomUUID());
   assert.equal((await tx.user.findUniqueOrThrow({where:{userId:user.userId}})).balance,1000);
+  const tradeCandle=await tx.marketCandle.findFirstOrThrow({where:{stockId:stock.stockId}});
+  assert.equal(tradeCandle.volume,4);assert.equal(tradeCandle.trades,2);
+  await recordCandles(tx,[{stockId:stock.stockId,gameDay:100000,tick:0,open:100,close:110,volume:10,trades:2}]);
+  await recordCandles(tx,[{stockId:stock.stockId,gameDay:100000,tick:4,open:110,close:95,volume:20,trades:3}]);
+  const merged=await tx.marketCandle.findUniqueOrThrow({where:{stockId_gameDay_bucketTick:{stockId:stock.stockId,gameDay:100000,bucketTick:0}}});
+  assert.deepEqual([merged.open,merged.high,merged.low,merged.close,merged.volume,merged.trades],[100,110,95,95,30,5]);
   await tx.marketClock.update({where:{id:1},data:{currentPhase:'CLOSED'}});
   await assert.rejects(()=>executeOrder(tx,user.userId,stock.stockId,1,'BUY',randomUUID()),/closed/);
   const latest=await tx.gameRound.findFirst({orderBy:{startDay:'desc'}});
@@ -45,9 +52,15 @@ try {
   const random=Math.random;
   try {
     Math.random=()=>0;
+    await ensureBots(tx,[{...stock,activeStock:[]}]);
+    // Redirect the simulation inside this rollback-only transaction, so the
+    // actual bulk-write path is tested even when production bots already exist.
+    await tx.botAgent.updateMany({data:{stockId:stock.stockId,cash:10000,shares:40}});
     const pressure=await runBots(tx,[{...stock,activeStock:[{eventTicksLeft:20,eventDirection:1,lastReturn:.01} as activeStock]}],day,0);
-    assert.equal(await tx.botAgent.count(),60);
-    assert.ok([...pressure.values()].every(value=>Math.abs(value)<=.003));
+    assert.equal(await tx.botAgent.count(),BOT_COUNT);
+    assert.ok([...pressure.values()].every(value=>Math.abs(value.pressure)<=.003));
+    assert.ok(pressure.get(stock.stockId)!.trades>100);
+    assert.equal(pressure.get(stock.stockId)!.volume,pressure.get(stock.stockId)!.trades);
     assert.equal(await tx.botAgent.count({where:{OR:[{cash:{lt:0}},{shares:{lt:0}}]}}),0);
   } finally {Math.random=random;}
   throw rollback;

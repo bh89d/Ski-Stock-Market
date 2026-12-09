@@ -12,6 +12,7 @@ import cors from "cors";
 import prisma from "./config/db";
 import { ENGINE_LOCK } from "./game/rules";
 import { syncRounds } from "./game/rounds";
+import { ensureBots } from "./game/bots";
 
 config();
 const app = express();
@@ -41,6 +42,7 @@ async function startServer() {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(${ENGINE_LOCK})`;
     const clock=await tx.marketClock.findUnique({where:{id:1}});
     if(clock)await syncRounds(tx,clock.days,clock.currentMarketTick);
+    await ensureBots(tx,await tx.stock.findMany({include:{activeStock:true}}));
   },{maxWait:30000,timeout:60000});
   let ticking = false;
   setInterval(async () => {
