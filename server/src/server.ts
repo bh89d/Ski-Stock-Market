@@ -36,7 +36,7 @@ app.use("/user", userRoutes)
 const PORT = Number(process.env.PORT);
 
 app.get('/health',async (_req,res)=>{
-  try {const clock=await prisma.marketClock.findUnique({where:{id:1}});const healthy=!!clock&&!staleClock(clock.currentTime);res.status(healthy?200:503).json({status:healthy?'ready':'recovering',lastTick:clock?.currentTime});}
+  try {const clock=await prisma.marketClock.findUnique({where:{id:1}});const healthy=!!clock&&!staleClock(clock.currentTime);res.status(healthy?200:503).json({status:healthy?'ready':'recovering',lastTick:clock?.currentTime,revision:process.env.RENDER_GIT_COMMIT??process.env.APP_REVISION??null});}
   catch {res.status(503).json({status:'database unavailable'});}
 });
 
