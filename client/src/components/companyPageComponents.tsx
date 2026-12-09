@@ -23,7 +23,7 @@ export function AnalyticalMetrics({ company }: Props) {
   </section>;
 }
 
-export function TradePanel({ company }: Props) {
+export function TradePanel({ company, marketOpen = false }: Props & {marketOpen?:boolean}) {
   const [side, setSide] = useState<"buy" | "sell">("buy");
   const [step, setStep] = useState<"input" | "review" | "processing" | "success">("input");
   const [quantity, setQuantity] = useState("1");
@@ -34,6 +34,7 @@ export function TradePanel({ company }: Props) {
   const [attempt, setAttempt] = useState(0);
   const [receipt, setReceipt] = useState({ quantity: 0, total: 0 });
   const submitting = useRef(false);
+  const requestId = useRef(crypto.randomUUID());
   const title = useRef<HTMLHeadingElement>(null);
   const stockId = company.stock.stockId;
   const signedIn = Boolean(localStorage.getItem("token"));
@@ -49,24 +50,27 @@ export function TradePanel({ company }: Props) {
   const total = qty * company.stock.currentPrice;
   const owned = portfolio?.quantity ?? 0;
   const limit = side === "buy" ? Math.floor((user?.balance ?? 0) / company.stock.currentPrice) : owned;
-  const valid = Number.isSafeInteger(qty) && qty > 0 && qty <= limit && Number.isFinite(total);
+  const valid = marketOpen && Number.isSafeInteger(qty) && qty > 0 && qty <= limit && Number.isFinite(total);
   const pnl = portfolio?.avgBuyPrice != null ? (company.stock.currentPrice - portfolio.avgBuyPrice) * qty : null;
-  function reset() { setStep("input"); setQuantity("1"); setError(""); }
+  function reset() { requestId.current=crypto.randomUUID();setStep("input"); setQuantity("1"); setError(""); }
   async function execute() {
     if (submitting.current || !valid) return;
     submitting.current = true; setError(""); setStep("processing");
     try {
-      const result = await tradeStock({ stockId, quantity: qty, action: side });
+      const result = await tradeStock({ stockId, quantity: qty, action: side, requestId:requestId.current });
       setReceipt({ quantity: result.quantity, total: side === "buy" ? result.totalCost : result.totalRevenue });
+      window.dispatchEvent(new Event('trade-complete'));
       setStep("success");
       try { const [u, p] = await Promise.all([getUser(), getSingleStockPortfolio(stockId)]); setUser(u); setPortfolio(p); }
       catch { setUser(undefined); setError("Trade completed. Refresh your account before making another trade."); }
-    } catch { setError("Trade couldn't be confirmed. Check your trade journal and balance before trying again."); setStep("review"); }
+    } catch (err) { const apiError=(err as {response?:{data?:{error?:string}}}).response?.data?.error;setError(apiError || "Trade couldn't be confirmed. Check your trade journal and balance before trying again."); setStep("review"); }
     finally { submitting.current = false; }
   }
   return <aside className="trade-ticket" aria-label="Trade shares" aria-busy={loading || step === "processing"}>
     <p className="eyebrow">YOUR NEXT MOVE / {company.stock.tickerSymbol}</p>
     <h2 ref={title} tabIndex={-1}>{step === "success" ? "Move made." : step === "processing" ? "Placing your trade..." : step === "review" ? "Review your move" : "Make it yours."}</h2>
+    {!marketOpen && <p className="round-banner">Market closed. Orders are not queued. The live countdown shows when trading returns.</p>}
+    {portfolio && owned>0 && <div className="position-note"><p className="eyebrow">YOUR POSITION / {owned} SHARES</p><p>Average paid: {(portfolio.avgBuyPrice??0).toFixed(2)} cr</p><strong className={movementClass((company.stock.currentPrice-(portfolio.avgBuyPrice??company.stock.currentPrice))*owned)}>{signed((company.stock.currentPrice-(portfolio.avgBuyPrice??company.stock.currentPrice))*owned)} cr unrealized</strong></div>}
     {!signedIn ? <><p className="section-copy">Back this company or take your profits. Sign in to trade with game credits.</p><Link className="button ticket-primary" to="/home/signin">Sign in to trade</Link><Link className="ticket-link" to="/home/register">New here? Join the game</Link></> : loading ? <p role="status" className="section-copy">Getting your balance and shares...</p> : step === "success" ? <div role="status"><p className="receipt-mark" aria-hidden="true">✓</p><p>{side === "buy" ? "Bought" : "Sold"} {receipt.quantity} {company.stock.tickerSymbol} shares.</p><dl className="ticket-summary"><div><dt>{side === "buy" ? "Paid" : "Received"}</dt><dd>{money(receipt.total)} cr</dd></div></dl><button className="ticket-primary" onClick={reset}>Another move</button><Link className="ticket-link" to="/user/transactions">View trade journal →</Link></div> : !user ? <><p className="section-copy">Your account isn't ready yet.</p><button onClick={() => setAttempt(a => a + 1)}>Retry account</button><Link className="ticket-link" to="/home/signin">Sign in again</Link></> : <>
       <ol className="trade-progress" aria-label="Trade progress"><li className={step === "input" ? "current" : ""}>01 Quantity</li><li className={step === "review" ? "current" : ""}>02 Review</li><li className={step === "processing" ? "current" : ""}>03 Place</li></ol>
       {step === "input" && <><div className="trade-tabs" role="group" aria-label="Trade action">{(["buy", "sell"] as const).map(action => <button key={action} aria-pressed={side === action} onClick={() => { setSide(action); setQuantity("1"); setError(""); }}>{action === "buy" ? "Buy shares" : "Sell shares"}</button>)}</div>

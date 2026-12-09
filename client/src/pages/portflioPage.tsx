@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getPortfolio, type PortfolioItemDTO } from "../api/api";
 import { movementClass, signed } from "../utils/priceDisplay";
+import { PlayerDashboard } from "../components/playerDashboard";
 
 export function UserPortfolio() {
   const [loading, setLoading] = useState<boolean>(false);
@@ -8,6 +9,7 @@ export function UserPortfolio() {
   const [error, setError] = useState<string | Error>("");
 
   useEffect(() => {
+    if (!localStorage.getItem("token")) return;
     async function fetchPorfolio() {
       setLoading(true);
       try {
@@ -21,7 +23,11 @@ export function UserPortfolio() {
       }
     }
     fetchPorfolio();
+    // Refresh holdings without replacing the dashboard with a loading screen.
+    const timer=setInterval(()=>{getPortfolio().then(setData).catch(()=>{});},15000);
+    return ()=>clearInterval(timer);
   }, [])
+  if (!localStorage.getItem("token")) return <PlayerDashboard />;
 
   if (loading) {
     return (
@@ -42,6 +48,7 @@ export function UserPortfolio() {
   return (
     <div className="collection-page">
       <div className="mx-auto max-w-5xl">
+        <PlayerDashboard />
         <p className="pb-8 text-4xl font-bold text-slate-900">Your holdings</p>
 
         {!data || data.length === 0 ? (

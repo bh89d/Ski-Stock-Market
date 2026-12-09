@@ -16,13 +16,18 @@ model User{
   userId String @id @default(uuid())
   username String @unique
   email String @unique
-  balance Int @default(100)
+  balance Float @default(1000)
+  startingCapital Float @default(1000)
+  watchlist String[] @default([])
+  onboardingDone Boolean @default(false)
   password String 
   createdAt DateTime @default(now())
 
   //relations
   portfolio Portfolio[]
   ledger ledger[]
+  roundEntries RoundEntry[]
+  equity EquitySnapshot[]
 }
 
 model Portfolio {
@@ -114,6 +119,9 @@ model MarketEvent {
   reason String
   direction Int
   createdAt DateTime @default(now())
+  gameDay Int?
+  gameTick Int?
+  durationTicks Int @default(30)
   stock Stock @relation(fields: [stockId], references: [stockId])
   @@index([stockId, createdAt])
 }
@@ -135,10 +143,70 @@ model ledger{
   avgBuyPrice Float?
   price Float
   time DateTime
+  gameDay Int?
+  gameTick Int?
+  requestId String?
+  @@unique([userId, requestId])
 
   //relations
   stock Stock @relation(fields: [stockId], references: [stockId])
   userid User @relation(fields: [userId], references: [userId])
+}
+
+model GameRound {
+  id String @id @default(uuid())
+  startDay Int @unique
+  endDay Int
+  startedAt DateTime @default(now())
+  endedAt DateTime?
+  entries RoundEntry[]
+}
+
+model RoundEntry {
+  id String @id @default(uuid())
+  roundId String
+  userId String
+  startingWealth Float
+  finalWealth Float?
+  eligible Boolean @default(false)
+  round GameRound @relation(fields: [roundId], references: [id])
+  user User @relation(fields: [userId], references: [userId])
+  @@unique([roundId, userId])
+}
+
+model EquitySnapshot {
+  id String @id @default(uuid())
+  userId String
+  gameDay Int
+  gameTick Int
+  wealth Float
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [userId])
+  @@unique([userId, gameDay, gameTick])
+}
+
+model BotAgent {
+  id String @id
+  name String
+  strategy String
+  stockId String
+  cash Float
+  shares Int
+}
+
+model BotTrade {
+  id String @id @default(uuid())
+  botName String
+  strategy String
+  stockId String
+  action String
+  quantity Int
+  price Float
+  reason String
+  gameDay Int
+  gameTick Int
+  createdAt DateTime @default(now())
+  @@index([createdAt])
 }
 
 enum industryType{

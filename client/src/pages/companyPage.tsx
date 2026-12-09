@@ -55,7 +55,7 @@ export function CompanyPage() {
       <CurrentPriceInfo company={data.company} change={change} />
       <div className="play-layout">
         <RenderGraph key={`${data.company.stock.stockId}-${data.time.days}`} company={data.company} clock={data.time} />
-        <TradePanel key={`trade-${data.company.stock.stockId}`} company={data.company} />
+        <TradePanel key={`trade-${data.company.stock.stockId}`} company={data.company} marketOpen={data.time.currentPhase === "OPEN"} />
       </div>
 
       <AnalyticalMetrics company={data.company} />

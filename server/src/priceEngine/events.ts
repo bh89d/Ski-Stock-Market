@@ -12,6 +12,18 @@ export const coolingEvents = [
   { headline: "Costs rise unexpectedly", reason: "Higher operating costs put pressure on projected earnings." },
   { headline: "Growth forecast revised", reason: "Management lowers its outlook after an unusually strong run." },
 ];
+export const everydayEvents = {
+  positive: [
+    {headline:"Strong winter bookings",reason:"Early reservations beat expectations, improving the company's outlook."},
+    {headline:"New distribution deal",reason:"A retail partner expands the company's reach into new markets."},
+    {headline:"Product reviews impress",reason:"Positive customer reviews increase demand for the company's latest release."},
+  ],
+  negative: [
+    {headline:"Supply delays reported",reason:"A supplier disruption slows deliveries and creates uncertainty."},
+    {headline:"Mild-weather forecast",reason:"Warmer conditions weigh on expected winter demand."},
+    {headline:"Margins under pressure",reason:"Higher operating costs reduce expected profit margins."},
+  ],
+};
 
 export const PRICE_RULES = {
   recoveryRatio: 0.6, coolingRatio: 1.8,
@@ -31,7 +43,7 @@ const finite = (value: number, fallback: number) => Number.isFinite(value) ? val
 
 // Pure calculation: injectable noise/randomness makes long-running simulations reproducible.
 export function nextPrice(base: number, current: number, state: EngineState, phase: string,
-  noise: number, random: () => number = Math.random) {
+  noise: number, random: () => number = Math.random, orderPressure = 0) {
   if (!Number.isFinite(base) || base < 0.04) throw new Error("Invalid stock base price");
   const floor = Math.max(0.01, base * PRICE_RULES.floorRatio);
   const ceiling = base * PRICE_RULES.ceilingRatio;
@@ -49,9 +61,10 @@ export function nextPrice(base: number, current: number, state: EngineState, pha
   let eventCooldownTicks = Math.max(0, state.eventCooldownTicks - 1);
   let event: { headline: string; reason: string; direction: number } | undefined;
   if (eventTicksLeft === 0 && eventCooldownTicks === 0) {
-    const direction = ratio <= PRICE_RULES.recoveryRatio ? 1 : ratio >= PRICE_RULES.coolingRatio ? -1 : 0;
+    const direction = ratio <= PRICE_RULES.recoveryRatio ? 1 : ratio >= PRICE_RULES.coolingRatio ? -1 : random() < 1/240 ? (random() < .5 ? 1 : -1) : 0;
     if (direction) {
-      const pool = direction > 0 ? recoveryEvents : coolingEvents;
+      const extreme = ratio <= PRICE_RULES.recoveryRatio || ratio >= PRICE_RULES.coolingRatio;
+      const pool = extreme ? (direction > 0 ? recoveryEvents : coolingEvents) : direction > 0 ? everydayEvents.positive : everydayEvents.negative;
       event = { ...pool[Math.floor(random() * pool.length)], direction };
       eventDirection = direction;
       eventTicksLeft = PRICE_RULES.eventTicks;
@@ -68,7 +81,7 @@ export function nextPrice(base: number, current: number, state: EngineState, pha
   // Mean reversion works between events; narrative events add a temporary directional impulse.
   const reversion = clamp(-Math.log(ratio) * 0.003, -0.008, 0.008);
   const impulse = eventDirection * (event ? 0.025 : 0.006);
-  const move = clamp((clamp(finite(noise, 0), -3, 3) * volatility * volatilityMultiplier * liquidity + drift + reversion + impulse) * damping, -PRICE_RULES.maxReturn, PRICE_RULES.maxReturn);
+  const move = clamp((clamp(finite(noise, 0), -3, 3) * volatility * volatilityMultiplier * liquidity + drift + reversion + impulse + clamp(finite(orderPressure,0),-.003,.003)) * damping, -PRICE_RULES.maxReturn, PRICE_RULES.maxReturn);
   const newPrice = clamp(Math.round(price * (1 + move) * 100) / 100, floor, ceiling);
   const lastReturn = (newPrice - price) / price;
   const momentumCounter = lastReturn > 0 ? Math.max(0, state.momentumCounter) + 1 : lastReturn < 0 ? Math.min(0, state.momentumCounter) - 1 : 0;

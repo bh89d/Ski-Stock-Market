@@ -9,7 +9,7 @@ export function AuthForm({ signup = false }: { signup?: boolean }) {
   return <main className="auth-page">
     <p className="eyebrow">{signup ? "YOUR FIRST MOVE" : "BACK IN THE GAME"}</p>
     <h1>{signup ? "Take your place." : "Welcome back."}</h1>
-    <p className="standfirst">{signup ? "A few good decisions could change everything." : "Your next move is waiting."}</p>
+    <p className="standfirst">{signup ? "Start with 1,000 game credits. A few good decisions could change everything." : "Your next move is waiting."}</p>
     <form onSubmit={async event => {
       event.preventDefault();
       const values = new FormData(event.currentTarget);

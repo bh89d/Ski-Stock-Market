@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getLedger, type LedgerItemDTO } from "../api/api";
 import { movementClass, signed } from "../utils/priceDisplay";
+import { Link } from "react-router-dom";
 
 export function UserLedger() {
   const [loading, setLoading] = useState<boolean>(false);
@@ -8,6 +9,7 @@ export function UserLedger() {
   const [error, setError] = useState<string | Error>("");
 
   useEffect(() => {
+    if (!localStorage.getItem('token')) return;
     async function fetchLedger() {
       setLoading(true);
       try {
@@ -22,6 +24,7 @@ export function UserLedger() {
     }
     fetchLedger();
   }, [])
+  if (!localStorage.getItem('token')) return <main className="page empty-state"><h2>Your trade journal</h2><p>Sign in to see your buys, sells, and realized profit.</p><Link className="button" to="/home/signin">Sign in</Link></main>;
 
   if (loading) {
     return (

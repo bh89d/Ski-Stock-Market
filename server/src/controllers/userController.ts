@@ -15,7 +15,7 @@ export async function getUserDetails(req : Request, res : Response) {
     select : {
       userId : true,
       username : true,
-      balance : true
+      balance : true, watchlist:true, onboardingDone:true
     }
   });
 

@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { toCandles, type PriceSample } from "../utils/candles";
 import { movementClass } from "../utils/priceDisplay";
 
-export function PriceChart({ samples, gameDay }: { samples: PriceSample[]; gameDay?: number }) {
+export function PriceChart({ samples, gameDay, trades = [] }: { samples: PriceSample[]; gameDay?: number; trades?: {time:number;price:number;action:string;quantity:number}[] }) {
   const gradient = useId();
   const [mode, setMode] = useState<"candles" | "line">("candles");
   const [minutes, setMinutes] = useState(5);
@@ -37,6 +37,7 @@ export function PriceChart({ samples, gameDay }: { samples: PriceSample[]; gameD
           <rect x={x(candle.time) - Math.max(candleWidth, 12) / 2} y={top} width={Math.max(candleWidth, 12)} height={height - top - bottom} fill="transparent" />
           {mode === "candles" ? <><line x1={x(candle.time)} x2={x(candle.time)} y1={y(candle.high)} y2={y(candle.low)} stroke="currentColor" strokeWidth="1.5" /><rect x={x(candle.time) - candleWidth / 2} y={Math.min(y(candle.open), y(candle.close))} width={candleWidth} height={Math.max(1.5, Math.abs(y(candle.open) - y(candle.close)))} fill="currentColor" /></> : <circle cx={x(candle.time)} cy={y(candle.close)} r={2.5} fill="currentColor" />}
         </g>)}
+        {trades.slice(-20).map((trade,i)=>{const bucket=Math.floor(trade.time/(minutes*60000))*minutes*60000;const candle=candles.find(c=>c.time===bucket);if(!candle)return null;return <g key={i} className="trade-marker" role="img" aria-label={`${trade.action} ${trade.quantity} shares at ${trade.price.toFixed(2)}`}><title>{trade.action} {trade.quantity} at {trade.price.toFixed(2)} cr</title><circle cx={x(bucket)} cy={Math.max(top+10,Math.min(height-bottom-10,y(trade.price)))} r="9" fill="#eee8d5" stroke="#171610"/><text x={x(bucket)} y={Math.max(top+10,Math.min(height-bottom-10,y(trade.price)))+4} textAnchor="middle" style={{fill:'#171610',fontSize:10,fontWeight:700}}>{trade.action==='BUY'?'B':'S'}</text></g>;})}
         {[...new Set([0, Math.floor((candles.length - 1) / 2), candles.length - 1])].map(i => <text key={i} x={x(candles[i].time)} y={height - 10} textAnchor="middle">{timeLabel(candles[i].time)}</text>)}
       </svg>
       <p className="chart-caption">{minutes}-minute game-clock candles · Current day only · Empty intervals compressed. Based on recorded and live observed quotes, not every tick. The latest candle is still forming while the market is open.</p>

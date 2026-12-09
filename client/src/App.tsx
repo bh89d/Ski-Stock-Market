@@ -6,6 +6,7 @@ import { SignIn } from "./pages/auth/signIn";
 import { UserPortfolio } from "./pages/portflioPage";
 import { UserLedger } from "./pages/ledgerPage";
 import { GameHeader } from "./components/header";
+import { NewsPage } from "./pages/newsPage";
 
 
 function App() {
@@ -13,6 +14,7 @@ function App() {
     <><GameHeader /><Routes>
       <Route path = "/" element = {<Navigate to="/home" replace />} />
       <Route path = "/home" element = {<CompanyList />} />
+      <Route path="/news" element={<NewsPage />} />
       <Route path = "/company/:companyId" element = {<CompanyPage />} />
       <Route path = "/home/register" element = {<SignUp />} />
       <Route path = "/home/signin" element = {<SignIn />} />

@@ -51,10 +51,10 @@ export async function getLedger() {
   return response.data.data;
 }
 
-export async function tradeStock({ stockId, quantity, action } : tradeStockDTO) {
+export async function tradeStock({ stockId, quantity, action, requestId } : tradeStockDTO) {
   const response = await api.post(action === "sell" ? "trade/sell" : "trade/buy", {
     stockId,
-    quantity
+    quantity, requestId
   });
   return response.data.data;
 }
@@ -63,6 +63,9 @@ export async function getUser() {
   const response = await api.get(`/user/me`);
   return response.data.data;
 }
+export async function getDashboard() { return (await api.get('/user/dashboard')).data.data; }
+export async function getGameFeed() { return (await api.get('/market/feed')).data.data; }
+export async function savePreferences(data: {watchlist?:string[];onboardingDone?:boolean}) { return (await api.patch('/user/preferences',data)).data.data; }
 
 export async function registerUser({username, password, email} : registerUserDTO) {
   const response = await api.post("/home/register",
@@ -106,6 +109,7 @@ export type registerUserDTO = {
 }
 
 export type tradeStockDTO = {
+  requestId?: string
   stockId : string
   quantity : number
   action : string
@@ -179,6 +183,8 @@ export type marketClockDTO = {
 }
 
 export type LedgerItemDTO = {
+  gameDay?: number | null
+  gameTick?: number | null
   id: string
   stockId: string
   userId: string
@@ -198,6 +204,8 @@ export type CompanyStockTimeDTO = {
 }
 
 export type userDTO = {
+  watchlist?: string[],
+  onboardingDone?: boolean,
   userId : string,
   username : string,
   balance : number

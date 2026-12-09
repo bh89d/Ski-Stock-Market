@@ -9,6 +9,9 @@ import tradeRoutes from "./routes/tradeRoutes";
 import portfolioRouter from "./routes/portfolioRoutes";
 import userRoutes from "./routes/userRoutes";
 import cors from "cors";
+import prisma from "./config/db";
+import { ENGINE_LOCK } from "./game/rules";
+import { syncRounds } from "./game/rounds";
 
 config();
 const app = express();
@@ -34,6 +37,11 @@ const MARKET_TICK_MS = Number(process.env.MARKET_TICK_MS ?? 5000);
 
 
 async function startServer() {
+  await prisma.$transaction(async tx=>{
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(${ENGINE_LOCK})`;
+    const clock=await tx.marketClock.findUnique({where:{id:1}});
+    if(clock)await syncRounds(tx,clock.days,clock.currentMarketTick);
+  },{maxWait:30000,timeout:60000});
   let ticking = false;
   setInterval(async () => {
     if (ticking) return;

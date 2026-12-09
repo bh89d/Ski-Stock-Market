@@ -203,6 +203,40 @@ therefore revalue at the reset prices; past purchase prices are not rewritten.
 The command is deliberately not part of automatic startup. Do not run an
 additional local engine against the live database while the hosted one runs.
 
+## Player progression and simulated traders
+
+- New players start with 1,000 credits. The gameplay migration grants existing
+  players 900 additional credits without deleting trades or holdings. Balances
+  support fractional credits; trade totals are rounded to cents.
+- Global rounds last ten game days. Wealth carries forward; each round scores
+  percentage growth from opening wealth. Late joiners are practice entries until
+  the next round. The initial launch round enrolls existing players together.
+- Equity snapshots are recorded every 60 game ticks and at close, retained for
+  30 game days. Dashboard results include rank and best/worst realized sales.
+- Watchlists and tutorial completion are account preferences. Guests can save a
+  local watchlist. Signed-in users have a dashboard and sign-out menu.
+- Orders execute only while OPEN. One database advisory lock serializes player
+  orders, engine updates and round transitions. Request IDs make retries
+  idempotent. Player inventory and credits cannot go negative through an order.
+- 60 persistent bot agents have finite cash/inventory and six disclosed
+  strategies. Ten rotate into each six-tick batch. They react to already-active
+  events, price momentum, reference value or inventory, with randomized
+  participation. Net bot flow contributes at most +/-0.3% per batch, inside the
+  existing total return and price bounds. This is simulated liquidity, not an
+  exchange matching engine; bots do not appear on player leaderboards.
+- Ordinary positive/negative headlines may occur between corrective events.
+  Influence expires after 30 trading ticks or market close; no future news is
+  exposed to bots. Bot executions are retained for seven real days, not per-tick
+  price logs. The newsroom exposes recent activity and the current leaderboard.
+
+Deploy the migration with `npx prisma migrate deploy`, generate the Prisma
+client, then deploy backend and frontend. Do not reset prices for this update.
+Run `npm test` and `npm run check` in `server`, and `npm run build` in `client`.
+`npm run verify:gameplay` runs transaction-backed integration assertions against
+the configured database, briefly taking the engine lock; it always rolls back
+its test accounts, orders, clock, rounds and bot changes. Never run another
+local price-engine process against the live database.
+
 ## Author
 
 Made by Bhaumik Trivedi

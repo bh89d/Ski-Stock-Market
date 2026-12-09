@@ -161,6 +161,40 @@ h2 { font-size: 25px; }
 .average-toggle { display: flex; align-items: center; gap: 10px; font: 12px monospace; margin: 20px 0; }
 .average-toggle input { accent-color: #ff8066; }
 .history-plot { width: 100%; min-width: 0; }
+.account-menu { position: relative; margin-left: auto; font: 12px monospace; }
+.account-menu summary { cursor: pointer; padding: 8px; }
+.account-menu > div { position: absolute; right: 0; top: 100%; z-index: 20; width: 230px; padding: 12px; display: grid; gap: 10px; background: #22211b; border: 1px solid #77705e; }
+.account-menu a, .account-menu button { padding: 10px; text-align: left; font: 12px monospace; }
+.watch-button { float: right; background: transparent; border: 0; color: #b9b19e; padding: 3px 6px; font: 11px monospace; }
+.watch-button[aria-pressed=true] { color: #ff8066; }
+.welcome-panel { padding: 24px; border: 1px solid #77705e; border-left: 3px solid #ff8066; margin: 24px 0; max-width: 720px; }
+.welcome-panel .ticket-secondary { max-width: 350px; }
+.player-dashboard { margin-bottom: 40px; }
+.player-dashboard h1 { font-size: clamp(30px,4vw,44px); margin: 10px 0 25px; }
+.player-score { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); border: 1px solid #77705e; }
+.player-score > div { padding: 20px 16px; border-right: 1px solid #514d40; }
+.player-score dt { font: 10px/1.6 monospace; color: #b9b19e; text-transform: uppercase; margin-bottom: 10px; }
+.player-score dd { font: clamp(16px,2vw,24px) monospace; overflow-wrap: anywhere; }
+.player-score small { font-size: 10px; }
+.round-results h2, .news-page h2 { font-size: 26px; }
+.round-row { display: grid; grid-template-columns: 1fr .6fr .5fr 1.5fr; gap: 20px; padding: 20px 0; border-top: 1px solid #514d40; font: 13px/1.7 monospace; }
+.round-banner { padding: 12px 16px; background: #27241b; border-left: 2px solid #ff8066; font: 12px/1.8 monospace; margin: 18px 0; }
+.board-news { border-top: 3px double #77705e; margin-top: 36px; padding-top: 24px; }
+.news-page { padding-top: 36px; }
+.news-list article { border-top: 1px solid #514d40; padding: 20px 0; }
+.news-list h3, .strategy-grid h3 { font-size: 19px; margin: 8px 0; }
+.news-list article > p:not(.eyebrow), .strategy-grid p { font: 16px/1.6 Georgia,serif; color: #d6cfbb; }
+.news-list small, .strategy-grid small { font: 11px monospace; color: #b9b19e; }
+.bot-section { padding-top: 32px; border-top: 3px double #77705e; }
+.strategy-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 24px; }
+.strategy-grid article { border-top: 1px solid #77705e; padding: 14px 0; }
+.strategy-grid h3 small { display: block; margin: 8px 0; }
+.bot-tape article { display: grid; grid-template-columns: 1fr 1fr 2fr; gap: 20px; border-bottom: 1px solid #514d40; padding: 18px 0; font: 12px/1.6 monospace; }
+.leaderboard { list-style: none; padding: 0; }
+.leaderboard li { display: flex; justify-content: space-between; padding: 18px; border-top: 1px solid #514d40; font: 15px monospace; }
+.position-note { border-top: 1px solid #514d40; border-bottom: 1px solid #514d40; padding: 14px 0; margin-bottom: 20px; font: 12px/1.8 monospace; }
+@media(max-width:760px) { .player-score { grid-template-columns: repeat(2,minmax(0,1fr)); } .player-score > div { border-bottom: 1px solid #514d40; } .round-row { grid-template-columns: 1fr 1fr; } .strategy-grid { grid-template-columns: 1fr 1fr; } .bot-tape article { grid-template-columns: 1fr 1fr; } .bot-tape article > p { grid-column: 1 / -1; } .game-nav { overflow-x: auto; } }
+@media(max-width:480px) { .strategy-grid { grid-template-columns: 1fr; } .account-menu summary { font-size: 10px; max-width: 160px; } }
 .live-column { display: flex; flex-direction: column; gap: 24px; }
 .live-column .candle-chart { min-height: 300px; }
 .live-column .price-chart { border-bottom: 1px solid #514d40; padding-bottom: 18px; }

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { getStockHistory, type stockHistoryDTO, type companyWithStockDTO, type marketClockDTO } from "../api/api";
+import { getStockHistory, getLedger, type LedgerItemDTO, type stockHistoryDTO, type companyWithStockDTO, type marketClockDTO } from "../api/api";
 import { PriceChart } from "./priceChart";
 import { movementClass, signed } from "../utils/priceDisplay";
 import { sessionSamples } from "../utils/sessionSamples";
@@ -9,6 +9,8 @@ export function RenderGraph({ company, clock }: { company: companyWithStockDTO; 
   const [observed, setObserved] = useState<stockHistoryDTO[]>([]);
   const [error, setError] = useState(false);
   const stock = company.stock;
+  const [trades,setTrades]=useState<LedgerItemDTO[]>([]);
+  useEffect(()=>{if(!localStorage.getItem('token'))return;let active=true;const load=async()=>{try{const rows=await getLedger();if(active)setTrades(rows);}catch{/* Price chart stays usable if private trade history is unavailable. */}};void load();window.addEventListener('trade-complete',load);return()=>{active=false;window.removeEventListener('trade-complete',load);};},[stock.stockId]);
   useEffect(() => {
     if (clock.currentPhase === "CLOSED") return;
     const tick = Math.max(0, clock.currentMarketTick - 1);
@@ -32,7 +34,7 @@ export function RenderGraph({ company, clock }: { company: companyWithStockDTO; 
   const first = today[0]?.price;
   const move = first ? (stock.currentPrice / first - 1) * 100 : null;
   const position = stock.dayHigh > stock.dayLow ? Math.max(0,Math.min(100,(stock.currentPrice-stock.dayLow)/(stock.dayHigh-stock.dayLow)*100)) : 50;
-  return <div className="live-column">{error && <p role="status" className="chart-caption">History couldn't refresh. Showing available quotes.</p>}<PriceChart samples={today} gameDay={clock.days} />
+  return <div className="live-column">{error && <p role="status" className="chart-caption">History couldn't refresh. Showing available quotes.</p>}<PriceChart samples={today} gameDay={clock.days} trades={trades.filter(t=>t.stockId===stock.stockId && t.gameDay===clock.days && t.gameTick!=null).map(t=>({time:(9*60+t.gameTick!)*60000,price:t.price,action:t.transaction,quantity:t.quantity}))} /><p className="chart-caption">B / S markers show your most recent buys and sells where recorded chart samples exist.</p>
     <section className="session-insight" aria-label="Today's session"><div className="chart-toolbar"><h2>Today's pulse</h2><span className="eyebrow">DAY {clock.days} / {clock.currentPhase}</span></div><dl className="pulse-grid"><div><dt>Since first sample</dt><dd className={move === null ? "neutral" : movementClass(move)}>{move === null ? "—" : `${signed(move)}%`}</dd></div><div><dt>Session range</dt><dd>{(stock.dayHigh-stock.dayLow).toFixed(2)} cr</dd></div><div><dt>Below session high</dt><dd>{stock.dayHigh > 0 ? ((stock.dayHigh-stock.currentPrice)/stock.dayHigh*100).toFixed(2) : "0.00"}%</dd></div></dl><p className="eyebrow">CURRENT PRICE WITHIN TODAY'S RANGE</p><div className="pulse-meter"><span style={{width:`${position}%`}} /></div><div className="range-labels"><span>{stock.dayLow.toFixed(2)} <small>Session low</small></span><span>{stock.dayHigh.toFixed(2)} <small>Session high</small></span></div><p className="section-copy">{position > 75 ? "Trading near today's high." : position < 25 ? "Trading near today's low." : "Trading in the middle of today's range."} {today.length} observed quotes this session. A new game day starts a fresh live chart.</p></section>
   </div>;
 }
