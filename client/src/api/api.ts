@@ -1,7 +1,8 @@
 import axios from "axios";
 
 const api = axios.create({
-    baseURL: import.meta.env.VITE_API_URL
+    baseURL: import.meta.env.VITE_API_URL,
+    timeout: 60000
 });
 
 
@@ -66,6 +67,10 @@ export async function getUser() {
   return response.data.data;
 }
 export async function getDashboard() { return (await api.get('/user/dashboard')).data.data; }
+export type PendingOrderDTO={id:string;stockId:string;action:'BUY'|'SELL';kind:'LIMIT'|'STOP';quantity:number;triggerPrice:number;status:string;fillPrice:number|null;gameDay:number;reason:string|null};
+export async function getOrders():Promise<PendingOrderDTO[]> {return (await api.get('/trade/orders')).data.data;}
+export async function placeOrder(data:{stockId:string;action:string;kind:string;quantity:number;triggerPrice:number;requestId:string}){return (await api.post('/trade/orders',data)).data.data;}
+export async function cancelOrder(id:string){return (await api.delete(`/trade/orders/${id}`)).data.data;}
 export async function getGameFeed() { return (await api.get('/market/feed')).data.data; }
 export async function savePreferences(data: {watchlist?:string[];onboardingDone?:boolean}) { return (await api.patch('/user/preferences',data)).data.data; }
 

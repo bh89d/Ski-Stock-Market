@@ -1,12 +1,14 @@
 import { marketPhase } from "@prisma/client";
 import prisma from "../config/db";
 import { gaussian } from "../utils/gaussian";
-import { nextPrice } from "./events";
+import { nextPrice,sectorEvents } from "./events";
 import { runBots } from "../game/bots";
 import { syncRounds } from "../game/rounds";
 import { ENGINE_LOCK } from "../game/rules";
 import { recordCandles, type CandleUpdate } from "../game/candles";
 import type { BotFlow } from "../game/bots";
+import { nextTickTime } from '../game/timing';
+import { processPending } from '../game/pendingOrders';
 
 // Shared with the reset command. One writer per database, including multiple server instances.
 export { ENGINE_LOCK } from "../game/rules";
@@ -16,10 +18,13 @@ export async function priceEngine() {
     if (!lock.locked) return;
     const clock = await tx.marketClock.findUnique({ where: { id: 1 } });
     if (!clock) return;
+    const tickTime=nextTickTime(clock.currentTime,new Date());
+    if(!tickTime)return;
     let tick = clock.currentMarketTick;
     let day = clock.days;
     let phase = clock.currentPhase;
-    const stocks = await tx.stock.findMany({ include: { activeStock: true } });
+    const stocks = await tx.stock.findMany({ include: { activeStock: true,company:true } });
+    const sector=phase==='OPEN'&&Math.random()<1/240?sectorEvents[Math.floor(Math.random()*sectorEvents.length)]:undefined;
     const newDay = tick >= 600;
     if (newDay) { tick = 0; day += 1; phase = marketPhase.OPEN; }
     if (tick === 420) phase = marketPhase.CLOSED;
@@ -34,7 +39,7 @@ export async function priceEngine() {
       const state = stock.activeStock[0];
       if (!state || phase === marketPhase.CLOSED) continue;
       const activity=flow.get(stock.stockId)??{pressure:0,volume:0,trades:0};
-      const result = nextPrice(stock.basePrice, stock.currentPrice, state, phase, gaussian(), Math.random, activity.pressure);
+      const result = nextPrice(stock.basePrice, stock.currentPrice, state, phase, gaussian(), Math.random, activity.pressure,sector?.industry===stock.company.industry?{headline:sector.headline,reason:sector.reason,direction:sector.direction,strength:1.2,durationTicks:40,scope:'SECTOR'}:undefined);
       candles.push({stockId:stock.stockId,gameDay:day,tick,open:stock.currentPrice,close:result.price,volume:activity.volume,trades:activity.trades});
       const opening = newDay || tick === 0;
       await tx.activeStock.update({
@@ -66,6 +71,7 @@ export async function priceEngine() {
       await tx.marketEvent.deleteMany({ where: { createdAt: { lt: cutoff } } });
       await tx.botTrade.deleteMany({ where: { createdAt: { lt: cutoff } } });
     }
-    await tx.marketClock.update({ where: { id: 1 }, data: { currentMarketTick: tick + 1, days: day, currentPhase: phase, currentTime: new Date() } });
+    await tx.marketClock.update({ where: { id: 1 }, data: { currentMarketTick: tick + 1, days: day, currentPhase: phase, currentTime: tickTime } });
+    await processPending(tx,day,phase===marketPhase.OPEN);
   }, { timeout: 30000 });
 }

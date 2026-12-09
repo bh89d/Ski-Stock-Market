@@ -5,6 +5,12 @@ import { nextPrice, PRICE_RULES, recoveryEvents, coolingEvents, type EngineState
 const initial: EngineState = { regime: "SIDE", regimeTicksLeft: 60, volatility: 0.004,
   liquidityFactor: 1, volatilityMultiplier: 1, lastReturn: 0, momentumCounter: 0,
   eventTicksLeft: 0, eventDirection: 0, eventCooldownTicks: 0 };
+test('sector news carries its intensity and duration but cannot override recovery',()=>{
+ const event={headline:'Sector demand rises',reason:'Bookings increase',direction:1,strength:1.4,durationTicks:45,scope:'SECTOR'};
+ const result=nextPrice(100,100,initial,'OPEN',0,()=>.5,0,event);
+ assert.equal(result.event?.scope,'SECTOR');assert.equal(result.state.eventTicksLeft,44);assert.equal(result.state.eventStrength,1.4);
+ assert.equal(nextPrice(100,200,initial,'OPEN',0,()=>.5,0,event).event?.direction,-1);
+});
 
 test("low/high extremes produce reason-backed corrective moves", () => {
   const low = nextPrice(100, 50, initial, "OPEN", 0, () => 0.5);

@@ -1,5 +1,6 @@
 import type { Response, Request } from "express";
 import prisma from "../config/db";
+import {TICK_MS} from '../game/timing';
 
 export async function getMarketClock(_req : Request, res : Response) {
   const marketClock = await prisma.marketClock.findUnique({
@@ -17,5 +18,5 @@ export async function getMarketClock(_req : Request, res : Response) {
   }
 
   res.setHeader("Cache-Control", "no-store");
-  return res.status(200).json({ ...marketClock, serverTime: new Date().toISOString(), tickMs: Number(process.env.MARKET_TICK_MS ?? 5000) });
+  return res.status(200).json({ ...marketClock, serverTime: new Date().toISOString(), tickMs: TICK_MS });
 }

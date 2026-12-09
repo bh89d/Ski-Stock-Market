@@ -8,6 +8,7 @@ import { HeaderCompanyPage } from "../components/header";
 import { percentageChange } from "../utils/util.ts";
 import { AnalyticalMetrics } from "../components/companyPageComponents.tsx";
 import { RenderLongGraph } from "../components/renderLongGraph.tsx";
+import { AdvancedOrders } from '../components/advancedOrders';
 
 
 export function CompanyPage() {
@@ -58,6 +59,7 @@ export function CompanyPage() {
         <TradePanel key={`trade-${data.company.stock.stockId}`} company={data.company} marketOpen={data.time.currentPhase === "OPEN"} />
       </div>
 
+      <AdvancedOrders key={data.company.stock.stockId} stockId={data.company.stock.stockId} price={data.company.stock.currentPrice} marketOpen={data.time.currentPhase==='OPEN'} />
       <AnalyticalMetrics company={data.company} />
       <RenderLongGraph
         stockId={data.company.stock.stockId}

@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "nodemon --exec tsx src/server.ts",
     "start": "tsx src/server.ts",
-    "test": "tsx --test src/priceEngine/events.test.ts src/game/rules.test.ts",
+    "test": "tsx --test src/priceEngine/events.test.ts src/game/rules.test.ts src/game/timing.test.ts src/game/orderTriggers.test.ts",
+    "simulate": "tsx src/scripts/simulateMarket.ts",
     "verify:gameplay": "tsx src/scripts/verifyGameplay.ts",
     "check": "tsc --noEmit --allowImportingTsExtensions",
     "reset:prices": "tsx src/scripts/resetPrices.ts"

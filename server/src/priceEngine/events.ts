@@ -36,14 +36,28 @@ export type EngineState = {
   regimeTicksLeft: number; volatility: number; liquidityFactor: number;
   volatilityMultiplier: number; lastReturn: number; momentumCounter: number;
   eventTicksLeft: number; eventDirection: number; eventCooldownTicks: number;
+  eventStrength?: number;
 };
+export type NewsEvent={headline:string;reason:string;direction:number;strength:number;durationTicks:number;scope:string};
+export const sectorEvents=[
+  {industry:'EQUIPMENT',headline:'Equipment safety standard upgraded',reason:'Certification costs rise across equipment makers.',direction:-1},
+  {industry:'APPAREL',headline:'Winter apparel demand accelerates',reason:'Retailers report stronger seasonal clothing orders.',direction:1},
+  {industry:'RESORT',headline:'Fresh snowfall lifts resort bookings',reason:'Improved slope conditions attract more holiday visitors.',direction:1},
+  {industry:'INFRASTRUCTURE',headline:'Mountain transport investment approved',reason:'New funding improves the outlook for infrastructure contractors.',direction:1},
+  {industry:'TECHNOLOGY',headline:'Technology spending slows',reason:'Customers postpone upgrades across winter-sports technology suppliers.',direction:-1},
+  {industry:'RESORT',headline:'Warm spell shortens the ski season',reason:'Resorts face cancellations as snow cover retreats.',direction:-1},
+  {industry:'EQUIPMENT',headline:'Rental fleets renew equipment',reason:'Large replacement orders support equipment manufacturers.',direction:1},
+  {industry:'APPAREL',headline:'Retailers discount winter stock',reason:'Excess clothing inventory puts pressure on sector margins.',direction:-1},
+  {industry:'INFRASTRUCTURE',headline:'Construction permits delayed',reason:'Mountain projects face a sector-wide approval backlog.',direction:-1},
+  {industry:'TECHNOLOGY',headline:'Digital lift-pass adoption expands',reason:'Resort operators increase investment in connected visitor services.',direction:1},
+];
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 const finite = (value: number, fallback: number) => Number.isFinite(value) ? value : fallback;
 
 // Pure calculation: injectable noise/randomness makes long-running simulations reproducible.
 export function nextPrice(base: number, current: number, state: EngineState, phase: string,
-  noise: number, random: () => number = Math.random, orderPressure = 0) {
+  noise: number, random: () => number = Math.random, orderPressure = 0, sectorEvent?:NewsEvent) {
   if (!Number.isFinite(base) || base < 0.04) throw new Error("Invalid stock base price");
   const floor = Math.max(0.01, base * PRICE_RULES.floorRatio);
   const ceiling = base * PRICE_RULES.ceilingRatio;
@@ -59,16 +73,19 @@ export function nextPrice(base: number, current: number, state: EngineState, pha
   let eventTicksLeft = Math.max(0, state.eventTicksLeft);
   let eventDirection = eventTicksLeft > 0 ? state.eventDirection : 0;
   let eventCooldownTicks = Math.max(0, state.eventCooldownTicks - 1);
-  let event: { headline: string; reason: string; direction: number } | undefined;
+  let event: NewsEvent | undefined;
+  let eventStrength=state.eventStrength??1;
   if (eventTicksLeft === 0 && eventCooldownTicks === 0) {
-    const direction = ratio <= PRICE_RULES.recoveryRatio ? 1 : ratio >= PRICE_RULES.coolingRatio ? -1 : random() < 1/240 ? (random() < .5 ? 1 : -1) : 0;
+    const direction = ratio <= PRICE_RULES.recoveryRatio ? 1 : ratio >= PRICE_RULES.coolingRatio ? -1 : sectorEvent?.direction ?? (random() < 1/240 ? (random() < .5 ? 1 : -1) : 0);
     if (direction) {
       const extreme = ratio <= PRICE_RULES.recoveryRatio || ratio >= PRICE_RULES.coolingRatio;
       const pool = extreme ? (direction > 0 ? recoveryEvents : coolingEvents) : direction > 0 ? everydayEvents.positive : everydayEvents.negative;
-      event = { ...pool[Math.floor(random() * pool.length)], direction };
+      const strength=extreme?1:([.6,1,1.4][Math.floor(random()*3)]);
+      event = !extreme&&sectorEvent?sectorEvent:{ ...pool[Math.floor(random() * pool.length)], direction,strength,durationTicks:extreme?30:strength<1?15:strength>1?45:30,scope:'COMPANY' };
+      eventStrength=event.strength;
       eventDirection = direction;
-      eventTicksLeft = PRICE_RULES.eventTicks;
-      eventCooldownTicks = PRICE_RULES.eventTicks + PRICE_RULES.cooldownTicks;
+      eventTicksLeft = event.durationTicks;
+      eventCooldownTicks = event.durationTicks + PRICE_RULES.cooldownTicks;
       regime = direction > 0 ? "BULL" : "BEAR";
       regimeTicksLeft = PRICE_RULES.eventTicks;
     }
@@ -79,8 +96,8 @@ export function nextPrice(base: number, current: number, state: EngineState, pha
   const liquidity = clamp(finite(state.liquidityFactor, 1), 0.5, 1.5);
   const damping = phase === "OPEN" ? 1 : phase === "PRE_MARKET" ? 0.3 : phase === "AFTER_HOURS" ? 0.2 : 0;
   // Mean reversion works between events; narrative events add a temporary directional impulse.
-  const reversion = clamp(-Math.log(ratio) * 0.003, -0.008, 0.008);
-  const impulse = eventDirection * (event ? 0.025 : 0.006);
+  const reversion = clamp(-Math.log(ratio) * 0.0006, -0.004, 0.004);
+  const impulse = eventDirection * eventStrength * (event ? 0.012 : 0.003 * Math.min(1,eventTicksLeft / PRICE_RULES.eventTicks));
   const move = clamp((clamp(finite(noise, 0), -3, 3) * volatility * volatilityMultiplier * liquidity + drift + reversion + impulse + clamp(finite(orderPressure,0),-.003,.003)) * damping, -PRICE_RULES.maxReturn, PRICE_RULES.maxReturn);
   const newPrice = clamp(Math.round(price * (1 + move) * 100) / 100, floor, ceiling);
   const lastReturn = (newPrice - price) / price;
@@ -88,5 +105,5 @@ export function nextPrice(base: number, current: number, state: EngineState, pha
   return { price: newPrice, event, state: { regime, regimeTicksLeft, drift, volatilityMultiplier,
     lastReturn, momentumCounter: clamp(momentumCounter, -100, 100),
     eventTicksLeft: Math.max(0, eventTicksLeft - 1), eventDirection,
-    eventCooldownTicks } };
+    eventCooldownTicks,eventStrength } };
 }

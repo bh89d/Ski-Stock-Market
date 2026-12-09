@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { getSingleStockPortfolio, getUser, tradeStock, type companyWithStockDTO, type PortfolioItemDTO, type userDTO } from "../api/api";
+import { getSingleStockPortfolio, getUser, getOrders, tradeStock, type companyWithStockDTO, type PortfolioItemDTO, type userDTO } from "../api/api";
 import { movementClass, signed } from "../utils/priceDisplay";
 
 type Props = { company: companyWithStockDTO };
@@ -30,6 +30,7 @@ export function TradePanel({ company, marketOpen = false }: Props & {marketOpen?
   const [user, setUser] = useState<userDTO>();
   const [portfolio, setPortfolio] = useState<PortfolioItemDTO | null>(null);
   const [loading, setLoading] = useState(true);
+  const [reserved,setReserved]=useState({cash:0,shares:0});
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [receipt, setReceipt] = useState({ quantity: 0, total: 0 });
@@ -42,14 +43,15 @@ export function TradePanel({ company, marketOpen = false }: Props & {marketOpen?
     let active = true;
     if (!signedIn) { setLoading(false); return; }
     setLoading(true);
-    Promise.all([getUser(), getSingleStockPortfolio(stockId)]).then(([u, p]) => { if (active) { setUser(u); setPortfolio(p); setError(""); } }).catch(() => { if (active) setError("Couldn't load your balance and shares. Please retry or sign in again."); }).finally(() => { if (active) setLoading(false); });
+    Promise.all([getUser(), getSingleStockPortfolio(stockId),getOrders()]).then(([u, p, orders]) => { if (active) { setUser(u); setPortfolio(p); const open=orders.filter(o=>o.status==='OPEN');setReserved({cash:open.filter(o=>o.action==='BUY').reduce((sum,o)=>sum+Math.round(o.quantity*o.triggerPrice*100)/100,0),shares:open.filter(o=>o.action==='SELL'&&o.stockId===stockId).reduce((sum,o)=>sum+o.quantity,0)});setError(""); } }).catch(() => { if (active) setError("Couldn't load your balance and shares. Please retry or sign in again."); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [stockId, signedIn, attempt]);
+  useEffect(()=>{const refresh=()=>setAttempt(a=>a+1);const timer=setInterval(refresh,15000);window.addEventListener('trade-complete',refresh);return()=>{clearInterval(timer);window.removeEventListener('trade-complete',refresh);};},[]);
   useEffect(() => { if (step !== "input") title.current?.focus(); }, [step]);
   const qty = Number(quantity);
   const total = qty * company.stock.currentPrice;
   const owned = portfolio?.quantity ?? 0;
-  const limit = side === "buy" ? Math.floor((user?.balance ?? 0) / company.stock.currentPrice) : owned;
+  const limit = side === "buy" ? Math.max(0,Math.floor(((user?.balance ?? 0)-reserved.cash) / company.stock.currentPrice)) : Math.max(0,owned-reserved.shares);
   const valid = marketOpen && Number.isSafeInteger(qty) && qty > 0 && qty <= limit && Number.isFinite(total);
   const pnl = portfolio?.avgBuyPrice != null ? (company.stock.currentPrice - portfolio.avgBuyPrice) * qty : null;
   function reset() { requestId.current=crypto.randomUUID();setStep("input"); setQuantity("1"); setError(""); }
@@ -74,7 +76,8 @@ export function TradePanel({ company, marketOpen = false }: Props & {marketOpen?
     {!signedIn ? <><p className="section-copy">Back this company or take your profits. Sign in to trade with game credits.</p><Link className="button ticket-primary" to="/home/signin">Sign in to trade</Link><Link className="ticket-link" to="/home/register">New here? Join the game</Link></> : loading ? <p role="status" className="section-copy">Getting your balance and shares...</p> : step === "success" ? <div role="status"><p className="receipt-mark" aria-hidden="true">✓</p><p>{side === "buy" ? "Bought" : "Sold"} {receipt.quantity} {company.stock.tickerSymbol} shares.</p><dl className="ticket-summary"><div><dt>{side === "buy" ? "Paid" : "Received"}</dt><dd>{money(receipt.total)} cr</dd></div></dl><button className="ticket-primary" onClick={reset}>Another move</button><Link className="ticket-link" to="/user/transactions">View trade journal →</Link></div> : !user ? <><p className="section-copy">Your account isn't ready yet.</p><button onClick={() => setAttempt(a => a + 1)}>Retry account</button><Link className="ticket-link" to="/home/signin">Sign in again</Link></> : <>
       <ol className="trade-progress" aria-label="Trade progress"><li className={step === "input" ? "current" : ""}>01 Quantity</li><li className={step === "review" ? "current" : ""}>02 Review</li><li className={step === "processing" ? "current" : ""}>03 Place</li></ol>
       {step === "input" && <><div className="trade-tabs" role="group" aria-label="Trade action">{(["buy", "sell"] as const).map(action => <button key={action} aria-pressed={side === action} onClick={() => { setSide(action); setQuantity("1"); setError(""); }}>{action === "buy" ? "Buy shares" : "Sell shares"}</button>)}</div>
-      <div className="ticket-account"><span>Available <strong>{money(user.balance)} cr</strong></span><span>You own <strong>{owned} shares</strong></span></div>
+      <div className="ticket-account"><span>Available <strong>{money(Math.max(0,user.balance-reserved.cash))} cr</strong></span><span>You own <strong>{owned} shares</strong></span></div>
+      {(reserved.cash>0||reserved.shares>0)&&<p className="chart-caption">Reserved for open orders: {money(reserved.cash)} cr / {reserved.shares} shares in this company.</p>}
       <label className="quantity-label" htmlFor="trade-quantity">Number of shares</label><div className="quantity-control"><button aria-label="Decrease quantity" disabled={qty <= 1 || !Number.isFinite(qty)} onClick={() => setQuantity(String(qty - 1))}>−</button><input id="trade-quantity" type="number" inputMode="numeric" min="1" max={limit} step="1" value={quantity} onChange={e => setQuantity(e.target.value)} /><button aria-label="Increase quantity" disabled={qty >= limit || !Number.isFinite(qty)} onClick={() => setQuantity(String(qty + 1))}>+</button></div>
       <div className="quantity-presets">{[1, 5, 10].map(n => <button key={n} disabled={n > limit} onClick={() => setQuantity(String(n))}>{n}</button>)}<button disabled={limit < 1} onClick={() => setQuantity(String(limit))}>Max {limit}</button></div>
       {limit === 0 && <p className="section-copy">{side === "sell" ? "No shares to sell yet. Buy some to start your position." : "You don't have enough credits for one share."}</p>}</>}

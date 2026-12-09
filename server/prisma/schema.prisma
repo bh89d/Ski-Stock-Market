@@ -28,6 +28,7 @@ model User{
   ledger ledger[]
   roundEntries RoundEntry[]
   equity EquitySnapshot[]
+  orders PendingOrder[]
 }
 
 model Portfolio {
@@ -107,6 +108,7 @@ model activeStock{
   eventTicksLeft Int @default(0)
   eventDirection Int @default(0)
   eventCooldownTicks Int @default(0)
+  eventStrength Float @default(1)
 
   //relations
   stockid Stock @relation(fields: [stockId], references: [stockId])
@@ -122,6 +124,8 @@ model MarketEvent {
   gameDay Int?
   gameTick Int?
   durationTicks Int @default(30)
+  strength Float @default(1)
+  scope String @default("COMPANY")
   stock Stock @relation(fields: [stockId], references: [stockId])
   @@index([stockId, createdAt])
 }
@@ -222,6 +226,26 @@ model MarketCandle {
   updates Int @default(0)
   updatedAt DateTime @default(now())
   @@id([stockId, gameDay, bucketTick])
+}
+
+model PendingOrder {
+  id String @id @default(uuid())
+  userId String
+  stockId String
+  action String
+  kind String
+  quantity Int
+  triggerPrice Float
+  status String @default("OPEN")
+  reason String?
+  fillPrice Float?
+  gameDay Int
+  requestId String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields:[userId],references:[userId])
+  @@unique([userId, requestId])
+  @@index([status, gameDay])
 }
 
 enum industryType{

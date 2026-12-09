@@ -36,6 +36,7 @@ export function GameHeader() {
       <NavLink to="/user/portfolio"><span aria-hidden="true">02</span> Your dashboard</NavLink>
       <NavLink to="/user/transactions"><span aria-hidden="true">03</span> Trade journal</NavLink>
       <NavLink to="/news"><span aria-hidden="true">04</span> News & crowd</NavLink>
+      <NavLink to="/results"><span aria-hidden="true">05</span> Results</NavLink>
     </nav>
   </>;
 }

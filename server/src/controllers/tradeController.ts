@@ -9,6 +9,7 @@ async function execute(req: Request, res: Response, action: "BUY" | "SELL") {
   const userId=req.user?.userId;
   const requestId=typeof req.body.requestId==="string" && req.body.requestId.length<=100 ? req.body.requestId : randomUUID();
   if (!userId) return res.status(401).json({error:"Sign in to trade"});
+  if(requestId.startsWith('pending:'))return res.status(400).json({error:'Invalid market request identifier'});
   if (typeof stockId !== "string" || !validateOrder(quantity)) return res.status(400).json({error:"Enter a positive whole number of shares"});
   try {
     const result=await prisma.$transaction(async tx=>{

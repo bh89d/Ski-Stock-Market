@@ -216,6 +216,25 @@ h2 { font-size: 25px; }
 @media(max-width: 760px) { .company-facts { grid-template-columns: 1fr; gap: 10px; } .facts-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .analysis-strip { grid-template-columns: 1fr; } .analysis-strip > div { display: flex; justify-content: space-between; gap: 12px; border-right: 0; border-bottom: 1px solid #37342b; } .analysis-strip dt { margin: 0; } }
 .event-note > p:last-child { font: 17px/1.5 Georgia, serif; color: #d6cfbb; }
 .more-details summary { cursor: pointer; font: 13px monospace; }
+.result-card { border-top: 2px solid var(--rule); padding: 28px 0; margin: 28px 0; }
+.advanced-orders { border-block: 1px solid var(--rule); padding: 24px 0; margin-top: 24px; }
+.advanced-orders summary { cursor: pointer; font-weight: bold; }
+.advanced-fields { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 16px; align-items: end; }
+.advanced-fields label { display: grid; gap: 8px; }
+.advanced-fields input, .advanced-fields select { width: 100%; min-width: 0; min-height: 44px; }
+.pending-order { display: flex; justify-content: space-between; gap: 16px; border-top: 1px solid var(--rule); padding: 16px 0; }
+@media (max-width:760px) { .advanced-fields { grid-template-columns: 1fr 1fr; } .advanced-fields label:first-child { grid-column: 1 / -1; } }
+.game-notices { max-width: 1120px; margin: 12px auto; padding: 0 16px; }
+.game-notices > div { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-left: 3px solid #ff8066; background: #242219; padding: 10px 16px; margin-bottom: 8px; }
+.game-notices button { min-width: 44px; min-height: 44px; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid #ff8066; outline-offset: 4px; }
+@media (max-width: 600px) {
+  .candle-chart text { font-size: 18px; }
+  .ohlc-readout { flex-wrap: wrap; gap: 8px 16px; font-size: 12px; }
+  .chart-switch button { min-height: 44px; }
+  .player-score dd { overflow-wrap: anywhere; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 .more-details[open] summary { margin-bottom: 28px; }
 .more-details .text-4xl { font-size: 23px; text-transform: uppercase; }
 .recharts-cartesian-axis-tick text { fill: #b9b19e; font: 10px monospace; }

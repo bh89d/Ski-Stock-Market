@@ -1,0 +1,7 @@
+import type {Request,Response} from 'express';
+import prisma from '../config/db';
+import {ENGINE_LOCK} from '../game/rules';
+import {placePending} from '../game/pendingOrders';
+export async function listOrders(req:Request,res:Response){const userId=req.user!.userId;const [open,recent]=await Promise.all([prisma.pendingOrder.findMany({where:{userId,status:'OPEN'},orderBy:{createdAt:'desc'}}),prisma.pendingOrder.findMany({where:{userId,status:{not:'OPEN'}},orderBy:{updatedAt:'desc'},take:80})]);return res.json({data:[...open,...recent]});}
+export async function createOrder(req:Request,res:Response){try{const data=await prisma.$transaction(async tx=>{await tx.$executeRaw`SELECT pg_advisory_xact_lock(${ENGINE_LOCK})`;return placePending(tx,req.user!.userId,req.body);},{timeout:30000});return res.json({data});}catch(e){return res.status(400).json({error:e instanceof Error?e.message:'Could not place order'});}}
+export async function cancelOrder(req:Request,res:Response){try{const result=await prisma.$transaction(async tx=>{await tx.$executeRaw`SELECT pg_advisory_xact_lock(${ENGINE_LOCK})`;return tx.pendingOrder.updateMany({where:{id:String(req.params.id),userId:req.user!.userId,status:'OPEN'},data:{status:'CANCELLED'}});},{timeout:30000});return res.json({data:{cancelled:result.count===1}});}catch{return res.status(400).json({error:'Could not cancel. Refresh to check the order status.'});}}

@@ -1,16 +1,21 @@
 import type { Prisma } from "@prisma/client";
 import { cents, validateOrder } from "./rules";
 import { recordCandles } from './candles';
+import { staleClock } from './timing';
 export async function executeOrder(tx:Prisma.TransactionClient,userId:string,stockId:string,quantity:number,action:"BUY"|"SELL",requestId:string) {
   if(!validateOrder(quantity))throw new Error("Enter a positive whole number of shares");
   const previous=await tx.ledger.findUnique({where:{userId_requestId:{userId,requestId}}});
   if(previous){if(previous.stockId!==stockId||previous.quantity!==quantity||previous.transaction!==action)throw new Error("This request already executed. Check the trade journal before placing another order.");const total=cents(previous.price*quantity);return {stockId,quantity,totalCost:total,totalRevenue:total,buyPrice:previous.price,price:previous.price};}
       const clock=await tx.marketClock.findUnique({where:{id:1}});
       if (clock?.currentPhase!=="OPEN") throw new Error("Market is closed. Orders are not queued; return when it opens.");
+      if(staleClock(clock.currentTime))throw new Error('Market is reconnecting. Please wait for fresh prices before trading.');
       const user=await tx.user.findUniqueOrThrow({where:{userId}});
       const stock=await tx.stock.findUniqueOrThrow({where:{stockId}});
       const position=await tx.portfolio.findUnique({where:{userId_stockId:{userId,stockId}}});
       const total=cents(stock.currentPrice*quantity);
+      const reserved=await tx.pendingOrder.findMany({where:{userId,status:'OPEN'}});
+      if(action==='BUY'&&cents(user.balance-reserved.filter(o=>o.action==='BUY').reduce((sum,o)=>sum+cents(o.quantity*o.triggerPrice),0))<total)throw new Error('Not enough credits: some credits are reserved for open orders.');
+      if(action==='SELL'&&(position?.quantity??0)-reserved.filter(o=>o.action==='SELL'&&o.stockId===stockId).reduce((sum,o)=>sum+o.quantity,0)<quantity)throw new Error("You don't own enough unreserved shares. Cancel an open order first.");
       if (action==="BUY" && user.balance<total) throw new Error("Not enough credits at the latest price");
       if (action==="SELL" && (position?.quantity??0)<quantity) throw new Error("You don't own enough shares");
       const round=await tx.gameRound.findFirst({where:{endedAt:null},orderBy:{startDay:"desc"}});

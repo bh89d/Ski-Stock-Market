@@ -13,6 +13,7 @@ import prisma from "./config/db";
 import { ENGINE_LOCK } from "./game/rules";
 import { syncRounds } from "./game/rounds";
 import { ensureBots } from "./game/bots";
+import { TICK_MS, staleClock } from './game/timing';
 
 config();
 const app = express();
@@ -34,7 +35,10 @@ app.use("/user", userRoutes)
 
 const PORT = Number(process.env.PORT);
 
-const MARKET_TICK_MS = Number(process.env.MARKET_TICK_MS ?? 5000);
+app.get('/health',async (_req,res)=>{
+  try {const clock=await prisma.marketClock.findUnique({where:{id:1}});const healthy=!!clock&&!staleClock(clock.currentTime);res.status(healthy?200:503).json({status:healthy?'ready':'recovering',lastTick:clock?.currentTime});}
+  catch {res.status(503).json({status:'database unavailable'});}
+});
 
 
 async function startServer() {
@@ -45,7 +49,7 @@ async function startServer() {
     await ensureBots(tx,await tx.stock.findMany({include:{activeStock:true}}));
   },{maxWait:30000,timeout:60000});
   let ticking = false;
-  setInterval(async () => {
+  const timer=setInterval(async () => {
     if (ticking) return;
     ticking = true;
     try {
@@ -55,12 +59,16 @@ async function startServer() {
     } finally {
       ticking = false;
     }
-  }, MARKET_TICK_MS);
-  app.listen(PORT, "0.0.0.0", () => {
+  }, Math.min(TICK_MS,1000));
+  const server=app.listen(PORT, "0.0.0.0", () => {
     console.log(`The server is running on port ${PORT}`)
   });
+  const shutdown=()=>{clearInterval(timer);server.close(()=>{void prisma.$disconnect().finally(()=>process.exit(0));});setTimeout(()=>process.exit(1),30000).unref();};
+  process.once('SIGTERM',shutdown);process.once('SIGINT',shutdown);
 }
 
-startServer();
+// Startup can race a database wake-up; retry instead of leaving an inert app.
+async function boot(){try{await startServer();}catch(error){console.error('Startup failed; retrying in 5 seconds',error);setTimeout(boot,5000);}}
+void boot();
 
 

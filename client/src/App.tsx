@@ -7,11 +7,14 @@ import { UserPortfolio } from "./pages/portflioPage";
 import { UserLedger } from "./pages/ledgerPage";
 import { GameHeader } from "./components/header";
 import { NewsPage } from "./pages/newsPage";
+import { ResultsPage } from './pages/resultsPage';
+import { Notifications } from './components/notifications';
 
 
 function App() {
   return (
-    <><GameHeader /><Routes>
+    <><GameHeader /><Notifications /><Routes>
+      <Route path="/results" element={<ResultsPage />} />
       <Route path = "/" element = {<Navigate to="/home" replace />} />
       <Route path = "/home" element = {<CompanyList />} />
       <Route path="/news" element={<NewsPage />} />

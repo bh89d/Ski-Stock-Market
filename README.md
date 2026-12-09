@@ -225,7 +225,7 @@ additional local engine against the live database while the hosted one runs.
   existing total return and price bounds. This is simulated liquidity, not an
   exchange matching engine; bots do not appear on player leaderboards.
 - Ordinary positive/negative headlines may occur between corrective events.
-  Influence expires after 30 trading ticks or market close; no future news is
+  Influence lasts 15?45 trading ticks or until market close; no future news is
   exposed to bots. The execution tape is trimmed to the most recent 2,000 bot trades every
   12 ticks, not retained as an unbounded per-tick price log. The newsroom exposes recent activity and the current leaderboard.
 
@@ -244,6 +244,38 @@ OHLCV candle. Candles store actual observed highs/lows and executed share volume
 not inferred volume or manufactured ticks. Higher intervals aggregate OHLCV.
 Records are retained for 30 game days and the live chart requests the current
 day only. Earlier sparse history is preserved but is not backfilled into candles.
+
+
+## Recovery, events and planned orders
+
+- The engine checks a persisted tick deadline under the advisory lock. Multiple
+  processes cannot run the game faster. Startup retries database outages; health
+  is exposed at GET /health. Configure the host health check to use that route.
+- After a long interruption the game resumes its saved tick, without generating
+  offline trades or silently skipping round results. Free-host sleep still pauses
+  the market; uninterrupted play requires an always-running backend instance.
+- Company and sector headlines carry minor/moderate/major influence with varied
+  durations. Corrective events retain precedence at extreme prices. Bots react
+  after news becomes public, not ahead of it.
+- Results are available at /results. In-app notices announce openings, major
+  news, completed rounds and filled advanced orders while the app is open.
+  These are not browser push notifications and require no notification permission.
+- Limit buys/sells and stop-loss sells are DAY orders, placed while OPEN. Up to
+  twenty orders per player may be pending. Buy limits reserve credits and all
+  sell orders reserve inventory, including against immediate market orders.
+  Cancellation releases reservations; the closing bell expires unfilled orders.
+- Orders are evaluated after each quote tick in creation order under the same
+  lock. Limits fill at the observed quote only when their limit is satisfied;
+  stops become sells at the observed quote, which may gap below the stop price.
+  There are no partial fills, fees, slippage model or real matching order book.
+  Retrying a request does not duplicate execution. All fills enter the ledger
+  and contribute to candle volume.
+- Run npm run simulate in server for three reproducible thirty-day simulations
+  with 1,200 finite-budget bots (no database access). The weaker mean reversion
+  reduces, but does not eliminate, the value strategy's advantage. This is a
+  balancing diagnostic, not evidence of equal strategy performance.
+- verify:gameplay also checks reservations, duplicate placement/fill, stop gaps,
+  day expiry and stale-quote rejection, inside its rolled-back transaction.
 
 ## Author
 
