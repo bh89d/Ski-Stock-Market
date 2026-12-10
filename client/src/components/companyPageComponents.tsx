@@ -18,7 +18,7 @@ export function CurrentPriceInfo({ company, change }: Props & { change: number }
 export function AnalyticalMetrics({ company }: Props) {
   const s = company.stock;
   const compact = (n: number) => Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(n);
-  return <section className="company-facts"><div><p className="eyebrow">THE COMPANY, AT A GLANCE</p><h2>Behind the ticker</h2><p className="section-copy">{company.industry} company, established in {new Date(company.establishedAt).getFullYear()}. A little context for your next move.</p></div>
+  return <section className="company-facts"><div><p className="eyebrow">THE COMPANY, AT A GLANCE</p><h2>Behind the ticker</h2><p className="section-copy">{company.description} {company.riskProfile??"Balanced"} price behaviour. Established in {new Date(company.establishedAt).getFullYear()}. A little context for your next move.</p></div>
     <dl className="facts-grid">{[["Annual revenue", compact(company.annualRevenue)], ["Net worth", compact(company.netWorth)], ["Previous close", `${money(s.previousClose)} cr`], ["Traded volume", `${s.volume.toLocaleString()} shares`], ["Recorded low", `${money(s.allTimeLow)} cr`], ["Recorded high", `${money(s.allTimeHigh)} cr`]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
   </section>;
 }

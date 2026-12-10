@@ -1,27 +1,30 @@
-import type { Prisma, Stock, activeStock } from "@prisma/client";
+import type { Prisma, Stock, activeStock, BotAgent } from "@prisma/client";
 import { decideBot, orderImpact, strategies } from "./rules";
 
-export const BOT_COUNT=1200;
-export const BOT_BATCH=240;
 export type BotFlow={pressure:number;volume:number;trades:number};
 type SimStock=Stock & {activeStock:activeStock[]};
+export const BOTS_PER_COMPANY=240;
+export const COHORTS=5;
 export async function ensureBots(tx:Prisma.TransactionClient,stocks:SimStock[]) {
-  if(!stocks.length)return;
-  const count=await tx.botAgent.count();
-  // Upsert-by-ID expansion preserves the original bots' budgets and inventories.
-  const sorted=[...stocks].sort((a,b)=>a.stockId.localeCompare(b.stockId));
-  if(count<BOT_COUNT)await tx.botAgent.createMany({data:Array.from({length:BOT_COUNT},(_,i)=>({id:`market-bot-${i+1}`,name:`${strategies[Math.floor(i/sorted.length)%6]} ${String(i+1).padStart(4,"0")}`,strategy:strategies[Math.floor(i/sorted.length)%6],stockId:sorted[i%sorted.length].stockId,cash:10000,shares:40})),skipDuplicates:true});
-  // Mix all six strategies within each company, including existing populations.
-  // Change behaviour only: never refill wallets or replace held inventory.
-  const assignments=JSON.stringify(Array.from({length:BOT_COUNT},(_,i)=>({id:`market-bot-${i+1}`,strategy:strategies[Math.floor(i/sorted.length)%6],name:`${strategies[Math.floor(i/sorted.length)%6]} ${String(i+1).padStart(4,"0")}`})));
-  await tx.$executeRaw`UPDATE "BotAgent" b SET "strategy"=x."strategy","name"=x."name" FROM jsonb_to_recordset(${assignments}::jsonb) AS x("id" text,"strategy" text,"name" text) WHERE b."id"=x."id" AND b."strategy"<>x."strategy"`;
+  const counts=await tx.botAgent.groupBy({by:['stockId'],_count:true});
+  const additions=[];
+  for(const stock of stocks){
+    const count=counts.find(c=>c.stockId===stock.stockId)?._count??0;
+    for(let i=count;i<BOTS_PER_COMPANY;i++){
+      const strategy=strategies[i%strategies.length];
+      additions.push({id:`company-bot-${stock.stockId}-${i}`,name:`${stock.tickerSymbol} / ${strategy} ${i+1}`,strategy,stockId:stock.stockId,cash:10000,shares:40});
+    }
+  }
+  if(additions.length)await tx.botAgent.createMany({data:additions,skipDuplicates:true});
 }
 
 export async function runBots(tx: Prisma.TransactionClient, stocks: SimStock[], day: number, tick: number) {
   const flow=new Map<string,BotFlow>();
   if(!stocks.length)return flow;
-  if(tick%60===0 || await tx.botAgent.count() < BOT_COUNT)await ensureBots(tx,stocks);
-  const agents=await tx.botAgent.findMany({orderBy:{id:'asc'},skip:(tick%Math.ceil(BOT_COUNT/BOT_BATCH))*BOT_BATCH,take:BOT_BATCH});
+  if(tick%60===0)await ensureBots(tx,stocks);
+  // Rotate within every company so newly listed businesses are not starved by
+  // a global alphabetical batch. Existing wallets and inventories stay intact.
+  const agents=await tx.$queryRaw<BotAgent[]>`SELECT "id","name","strategy","stockId","cash","shares" FROM (SELECT b.*, row_number() OVER (PARTITION BY "stockId" ORDER BY "id") AS cohort_row FROM "BotAgent" b) ranked WHERE (cohort_row-1) % ${COHORTS}=${tick%COHORTS}`;
   const updates:{id:string;cash:number;shares:number}[]=[];
   const trades:Prisma.BotTradeCreateManyInput[]=[];
   const net=new Map<string,number>();

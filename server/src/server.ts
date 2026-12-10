@@ -14,6 +14,7 @@ import { ENGINE_LOCK } from "./game/rules";
 import { syncRounds } from "./game/rounds";
 import { ensureBots } from "./game/bots";
 import { TICK_MS, staleClock } from './game/timing';
+import {ensureCompanies} from './game/companyCatalog';
 
 config();
 const app = express();
@@ -44,6 +45,7 @@ app.get('/health',async (_req,res)=>{
 async function startServer() {
   await prisma.$transaction(async tx=>{
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(${ENGINE_LOCK})`;
+    await ensureCompanies(tx);
     const clock=await tx.marketClock.findUnique({where:{id:1}});
     if(clock)await syncRounds(tx,clock.days,clock.currentMarketTick);
     await ensureBots(tx,await tx.stock.findMany({include:{activeStock:true}}));

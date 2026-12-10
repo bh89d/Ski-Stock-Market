@@ -1,3 +1,4 @@
+import {companySituations,additionalSectorSituations} from './situations';
 export const recoveryEvents = [
   { headline: "Rescue investment secured", reason: "A new investor backs the company's turnaround, restoring confidence." },
   { headline: "Major contract won", reason: "A new multi-season contract improves the company's outlook." },
@@ -14,13 +15,13 @@ export const coolingEvents = [
 ];
 export const everydayEvents = {
   positive: [
-    {headline:"Strong winter bookings",reason:"Early reservations beat expectations, improving the company's outlook."},
+    {headline:"Customer demand strengthens",reason:"New orders beat expectations, improving the company's outlook."},
     {headline:"New distribution deal",reason:"A retail partner expands the company's reach into new markets."},
     {headline:"Product reviews impress",reason:"Positive customer reviews increase demand for the company's latest release."},
   ],
   negative: [
     {headline:"Supply delays reported",reason:"A supplier disruption slows deliveries and creates uncertainty."},
-    {headline:"Mild-weather forecast",reason:"Warmer conditions weigh on expected winter demand."},
+    {headline:"Major customer scales back",reason:"A large customer reduces planned purchases, weakening expected demand."},
     {headline:"Margins under pressure",reason:"Higher operating costs reduce expected profit margins."},
   ],
 };
@@ -40,6 +41,7 @@ export type EngineState = {
 };
 export type NewsEvent={headline:string;reason:string;direction:number;strength:number;durationTicks:number;scope:string};
 export const sectorEvents=[
+  ...additionalSectorSituations,
   {industry:'EQUIPMENT',headline:'Equipment safety standard upgraded',reason:'Certification costs rise across equipment makers.',direction:-1},
   {industry:'APPAREL',headline:'Winter apparel demand accelerates',reason:'Retailers report stronger seasonal clothing orders.',direction:1},
   {industry:'RESORT',headline:'Fresh snowfall lifts resort bookings',reason:'Improved slope conditions attract more holiday visitors.',direction:1},
@@ -57,7 +59,7 @@ const finite = (value: number, fallback: number) => Number.isFinite(value) ? val
 
 // Pure calculation: injectable noise/randomness makes long-running simulations reproducible.
 export function nextPrice(base: number, current: number, state: EngineState, phase: string,
-  noise: number, random: () => number = Math.random, orderPressure = 0, sectorEvent?:NewsEvent) {
+  noise: number, random: () => number = Math.random, orderPressure = 0, sectorEvent?:NewsEvent, industry?:string) {
   if (!Number.isFinite(base) || base < 0.04) throw new Error("Invalid stock base price");
   const floor = Math.max(0.01, base * PRICE_RULES.floorRatio);
   const ceiling = base * PRICE_RULES.ceilingRatio;
@@ -79,7 +81,8 @@ export function nextPrice(base: number, current: number, state: EngineState, pha
     const direction = ratio <= PRICE_RULES.recoveryRatio ? 1 : ratio >= PRICE_RULES.coolingRatio ? -1 : sectorEvent?.direction ?? (random() < 1/240 ? (random() < .5 ? 1 : -1) : 0);
     if (direction) {
       const extreme = ratio <= PRICE_RULES.recoveryRatio || ratio >= PRICE_RULES.coolingRatio;
-      const pool = extreme ? (direction > 0 ? recoveryEvents : coolingEvents) : direction > 0 ? everydayEvents.positive : everydayEvents.negative;
+      const local=industry?companySituations[industry]:undefined;
+      const pool = extreme ? (direction > 0 ? recoveryEvents : coolingEvents) : direction > 0 ? [...everydayEvents.positive,...local?.positive??[]] : [...everydayEvents.negative,...local?.negative??[]];
       const strength=extreme?1:([.6,1,1.4][Math.floor(random()*3)]);
       event = !extreme&&sectorEvent?sectorEvent:{ ...pool[Math.floor(random() * pool.length)], direction,strength,durationTicks:extreme?30:strength<1?15:strength>1?45:30,scope:'COMPANY' };
       eventStrength=event.strength;

@@ -147,6 +147,8 @@ export type stockHistoryDTO = {
 export type companyDTO = {
   stock?: StockDTO & { priceHistory?: stockHistoryDTO[] }
   companyId: string
+  description?: string
+  riskProfile?: string
   companyName: string
   industry: string
   netWorth: number
@@ -156,6 +158,8 @@ export type companyDTO = {
 
 export type companyWithStockDTO = {
   companyId: string
+  description?: string
+  riskProfile?: string
   companyName: string
   industry: string
   netWorth: number

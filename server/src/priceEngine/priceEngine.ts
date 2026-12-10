@@ -39,7 +39,7 @@ export async function priceEngine() {
       const state = stock.activeStock[0];
       if (!state || phase === marketPhase.CLOSED) continue;
       const activity=flow.get(stock.stockId)??{pressure:0,volume:0,trades:0};
-      const result = nextPrice(stock.basePrice, stock.currentPrice, state, phase, gaussian(), Math.random, activity.pressure,sector?.industry===stock.company.industry?{headline:sector.headline,reason:sector.reason,direction:sector.direction,strength:1.2,durationTicks:40,scope:'SECTOR'}:undefined);
+      const result = nextPrice(stock.basePrice, stock.currentPrice, state, phase, gaussian(), Math.random, activity.pressure,sector&&(sector.industry==='ALL'||sector.industry===stock.company.industry)?{headline:sector.headline,reason:sector.reason,direction:sector.direction,strength:1.2,durationTicks:40,scope:sector.industry==='ALL'?'MARKET':'SECTOR'}:undefined,stock.company.industry);
       candles.push({stockId:stock.stockId,gameDay:day,tick,open:stock.currentPrice,close:result.price,volume:activity.volume,trades:activity.trades});
       const opening = newDay || tick === 0;
       await tx.activeStock.update({

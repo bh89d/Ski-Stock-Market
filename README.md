@@ -218,8 +218,8 @@ additional local engine against the live database while the hosted one runs.
 - Orders execute only while OPEN. One database advisory lock serializes player
   orders, engine updates and round transitions. Request IDs make retries
   idempotent. Player inventory and credits cannot go negative through an order.
-- 1,200 persistent bot agents have finite cash/inventory and six disclosed
-  strategies. 240 rotate into each engine tick; updates are batched in SQL. They react to already-active
+- Each company has 240 persistent bots with finite cash/inventory and six disclosed
+  strategies. A fifth of each company's bots rotate into every tick; updates are batched in SQL. They react to already-active
   events, price momentum, reference value or inventory, with randomized
   participation. Net bot flow contributes at most +/-0.3% per batch, inside the
   existing total return and price bounds. This is simulated liquidity, not an
@@ -271,7 +271,7 @@ day only. Earlier sparse history is preserved but is not backfilled into candles
   Retrying a request does not duplicate execution. All fills enter the ledger
   and contribute to candle volume.
 - Run npm run simulate in server for three reproducible thirty-day simulations
-  with 1,200 finite-budget bots (no database access). Automatic mean reversion now acts only outside the recovery/cooling thresholds,
+  with the current catalog and 240 finite-budget bots per company (no database access). Automatic mean reversion now acts only outside the recovery/cooling thresholds,
   rather than pulling all ordinary quotes to their known starting price.
   Value strategies still have a substantial advantage in this bounded, simulated-
   liquidity game; the diagnostic does not establish equal strategy performance.
@@ -290,3 +290,22 @@ day only. Earlier sparse history is preserved but is not backfilled into candles
 ## Author
 
 Made by Bhaumik Trivedi
+
+## Diverse company roster
+
+The startup catalog now includes twenty fictional companies across equipment,
+apparel, resorts, infrastructure, technology, energy, transport, food, healthcare
+and media. Fifteen new listings start at 19-125 credits with varied volatility.
+Existing listings retain their prices, histories, portfolios and bot wallets.
+Company profiles show a short business description and a volatility-based
+Steady/Balanced/Adventurous label, not a promise of safety or returns.
+
+Each company has at least 240 bots. Cohorts rotate within each company, so the
+20-company roster has 4,800 bots with 960 evaluated each tick. Existing bots are
+not moved between companies. New listings begin with no invented candle history.
+Forty sector-tailored company situations and fourteen additional sector/market
+situations join the original pools (80 headline templates in total).
+
+Run npx tsx src/scripts/verifyCatalog.ts from server to check repeatable seeding,
+preserved stock/wallet state and bot activity for every listing in a rolled-back
+transaction. The simulator uses the full catalog and per-company cohorts.

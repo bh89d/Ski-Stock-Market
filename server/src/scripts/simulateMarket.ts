@@ -1,42 +1,42 @@
 import assert from 'node:assert/strict';
 import { nextPrice, sectorEvents, type EngineState } from '../priceEngine/events';
 import { decideBot, orderImpact, strategies } from '../game/rules';
+import {companyCatalog} from '../game/companyCatalog';
 
 // Pure, seeded stress test: deliberately has no database imports.
 const reports=[];
 const days=Number(process.env.SIM_DAYS??30);
 assert(Number.isInteger(days)&&days>=1&&days<=365,'SIM_DAYS must be 1-365');
-const industries=['EQUIPMENT','APPAREL','RESORT','INFRASTRUCTURE','TECHNOLOGY'];
 const seeds=(process.env.SIM_SEEDS??'7,42,2026').split(',').map(Number);
 assert(seeds.length>0&&seeds.length<=20&&seeds.every(Number.isSafeInteger),'Use 1–20 integer seeds');
 for (const seed of seeds) {
   let value=seed;
   const random=()=>{value=(Math.imul(value,1664525)+1013904223)>>>0;return value/4294967296;};
-  const stocks=Array.from({length:10},(_,i)=>({industry:industries[i%industries.length],base:50+i*25,price:50+i*25,state:{regime:'SIDE',regimeTicksLeft:60,volatility:.004,liquidityFactor:1,volatilityMultiplier:1,lastReturn:0,momentumCounter:0,eventTicksLeft:0,eventDirection:0,eventCooldownTicks:0} as EngineState}));
-  const bots=Array.from({length:1200},(_,i)=>({id:`market-bot-${i+1}`,stock:i%10,strategy:strategies[Math.floor(i/10)%6],cash:10000,shares:40})).sort((a,b)=>a.id<b.id?-1:1);
+  const stocks=companyCatalog.map(c=>({industry:c.industry,base:c.basePrice,price:c.basePrice,state:{regime:'SIDE',regimeTicksLeft:60,volatility:c.volatility,liquidityFactor:1,volatilityMultiplier:1,lastReturn:0,momentumCounter:0,eventTicksLeft:0,eventDirection:0,eventCooldownTicks:0} as EngineState}));
+  const bots=stocks.flatMap((_,stock)=>Array.from({length:240},(_,i)=>({id:`company-bot-${stock}-${i}`,stock,strategy:strategies[i%6],cash:10000,shares:40})).sort((a,b)=>a.id<b.id?-1:1).map((b,index)=>({...b,cohort:index%5})));
   let trades=0,minRatio=1,maxRatio=1,events=0,lastDayTrades=0,quietCandles=0,totalCandles=0;
   const checkpoints=[];
   for(let day=0;day<days;day++) {
     lastDayTrades=0;
-    const dailyTrades=Array(10).fill(0);let candleTrades=Array(10).fill(0);
+    const dailyTrades=Array(stocks.length).fill(0);let candleTrades=Array(stocks.length).fill(0);
     for(let tick=0;tick<420;tick++) {
-      const net=Array(10).fill(0);
+      const net=Array(stocks.length).fill(0);
       const sector=random()<1/240?sectorEvents[Math.floor(random()*sectorEvents.length)]:undefined;
-      for(let i=(tick%5)*240;i<(tick%5+1)*240;i++) {
-        const b=bots[i],s=stocks[b.stock];
+      for(const b of bots.filter(b=>b.cohort===tick%5)) {
+        const s=stocks[b.stock];
         const o=decideBot(b.strategy,s.price,s.base,s.state.lastReturn,s.state.eventTicksLeft?s.state.eventDirection:0,b.cash,b.shares,random);
         if(o){b.cash=o.cash;b.shares=o.shares;net[b.stock]+=o.signedQuantity;trades++;lastDayTrades++;dailyTrades[b.stock]++;candleTrades[b.stock]++;}
         assert(Number.isFinite(b.cash)&&b.cash>=0&&Number.isSafeInteger(b.shares)&&b.shares>=0,'No unlimited cash or short inventory');
       }
       stocks.forEach((s,i)=>{
         const noise=Math.sqrt(-2*Math.log(Math.max(random(),1e-9)))*Math.cos(2*Math.PI*random());
-        const result=nextPrice(s.base,s.price,s.state,'OPEN',noise,random,orderImpact(net[i]),sector?.industry===s.industry?{headline:sector.headline,reason:sector.reason,direction:sector.direction,strength:1.2,durationTicks:40,scope:'SECTOR'}:undefined);
+        const result=nextPrice(s.base,s.price,s.state,'OPEN',noise,random,orderImpact(net[i]),sector&&(sector.industry==='ALL'||sector.industry===s.industry)?{headline:sector.headline,reason:sector.reason,direction:sector.direction,strength:1.2,durationTicks:40,scope:sector.industry==='ALL'?'MARKET':'SECTOR'}:undefined,s.industry);
         s.price=result.price;s.state={...s.state,...result.state};
         if(result.event)events++;
         const ratio=s.price/s.base;minRatio=Math.min(minRatio,ratio);maxRatio=Math.max(maxRatio,ratio);
         assert(Number.isFinite(ratio)&&ratio>=.25&&ratio<=3,'Bounded price');
       });
-      if(tick%5===4){totalCandles+=10;quietCandles+=candleTrades.filter(n=>n===0).length;candleTrades=Array(10).fill(0);}
+      if(tick%5===4){totalCandles+=stocks.length;quietCandles+=candleTrades.filter(n=>n===0).length;candleTrades=Array(stocks.length).fill(0);}
     }
     assert(Math.min(...dailyTrades)>420,`Company liquidity dried up on day ${day+1}`);
     if((day+1)%10===0)checkpoints.push({day:day+1,trades:lastDayTrades,leastActiveCompany:Math.min(...dailyTrades)});

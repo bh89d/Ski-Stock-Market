@@ -49,6 +49,8 @@ model Portfolio {
 model Company {
   companyId String @id @default(uuid())
   companyName String @unique
+  description String @default("")
+  riskProfile String @default("Balanced")
   industry industryType
   netWorth Float
   annualRevenue Float
@@ -249,6 +251,11 @@ model PendingOrder {
 }
 
 enum industryType{
+  ENERGY
+  TRANSPORT
+  FOOD
+  HEALTHCARE
+  MEDIA
   EQUIPMENT
   APPAREL
   RESORT

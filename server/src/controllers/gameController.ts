@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 import prisma from "../config/db";
 import { cents } from "../game/rules";
-import { BOT_COUNT, BOT_BATCH } from '../game/bots';
+import { BOTS_PER_COMPANY, COHORTS } from '../game/bots';
 
 export async function getGameFeed(_req:Request,res:Response) {
   const [clock,events,activity,bots,companies,round]=await Promise.all([
@@ -13,7 +13,7 @@ export async function getGameFeed(_req:Request,res:Response) {
     prisma.gameRound.findFirst({orderBy:{startDay:"desc"},include:{entries:{include:{user:{select:{username:true,balance:true,portfolio:{include:{stock:{select:{currentPrice:true}}}}}}}}}}),
   ]);
   const volume=await prisma.marketCandle.aggregate({where:{gameDay:clock?.days??-1},_sum:{volume:true,trades:true}});
-  const simulation={populationTarget:BOT_COUNT,agentsPerTick:BOT_BATCH,volume:volume._sum.volume??0,trades:volume._sum.trades??0};
+  const simulation={populationTarget:companies.length*BOTS_PER_COMPANY,agentsPerTick:Math.ceil(bots.reduce((sum,b)=>sum+b._count,0)/COHORTS),volume:volume._sum.volume??0,trades:volume._sum.trades??0};
   const leaderboard=round?.entries.filter(e=>e.eligible).map(e=>({username:e.user.username,returnPercent:e.startingWealth>0?((e.finalWealth??(e.user.balance+e.user.portfolio.reduce((s,p)=>s+p.quantity*p.stock.currentPrice,0)))/e.startingWealth-1)*100:0})).sort((a,b)=>b.returnPercent-a.returnPercent)||[];
   return res.json({data:{clock,simulation,events:events.map(e=>({...e,remainingTicks:clock?.currentPhase==="OPEN" && e.gameDay===clock?.days&&e.gameTick!=null?Math.max(0,e.durationTicks-(clock.currentMarketTick-1-e.gameTick)):0})),activity:activity.map(t=>({...t,ticker:companies.find(s=>s.stockId===t.stockId)?.tickerSymbol})),bots,round:round?{id:round.id,startDay:round.startDay,endDay:round.endDay,endedAt:round.endedAt}:null,leaderboard:leaderboard.slice(0,20)}});
 }

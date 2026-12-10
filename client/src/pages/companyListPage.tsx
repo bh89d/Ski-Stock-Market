@@ -10,6 +10,7 @@ export function CompanyList() {
   const [companies, setCompanies] = useState<companyDTO[]>([]);
   const [user, setUser] = useState<userDTO>();
   const [query, setQuery] = useState("");
+  const [sector,setSector]=useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -28,7 +29,7 @@ export function CompanyList() {
     if (localStorage.getItem("token")) getUser().then(data => { if (active) {setUser(data);setWatchlist(data.watchlist??[]);} }).catch(() => {});
     return () => { active = false; clearTimeout(timer); };
   }, [attempt]);
-  const visible = companies.filter(company => `${company.companyName} ${company.industry}`.toLowerCase().includes(query.toLowerCase())).sort((a,b)=>Number(watchlist.includes(b.companyId))-Number(watchlist.includes(a.companyId)));
+  const visible = companies.filter(company => (!sector||company.industry===sector)&&`${company.companyName} ${company.industry} ${company.description??""} ${company.stock?.tickerSymbol??""}`.toLowerCase().includes(query.toLowerCase())).sort((a,b)=>Number(watchlist.includes(b.companyId))-Number(watchlist.includes(a.companyId)));
   return <main className="page board">
     <section className="hero">
       <p className="eyebrow">A LITTLE STRATEGY. A LITTLE INSTINCT.</p>
@@ -43,7 +44,7 @@ export function CompanyList() {
     </section>
     {user && !user.onboardingDone && <Welcome onDone={async()=>{try{await savePreferences({onboardingDone:true});setUser({...user,onboardingDone:true});}catch{setPreferenceError("Could not save tour preference.");}}} />}
     {preferenceError && <p role="alert" className="loss">{preferenceError}</p>}
-    <div className="board-tools"><label className="search-label"><span className="sr-only">Search companies or industries</span><input type="search" placeholder="Find your next move. Search companies or industries..." value={query} onChange={event => setQuery(event.target.value)} /></label><span className="eyebrow">{visible.length} COMPANIES</span></div>
+    <div className="board-tools"><label className="search-label"><span className="sr-only">Search companies or industries</span><input type="search" placeholder="Find your next move. Search companies or industries..." value={query} onChange={event => setQuery(event.target.value)} /></label><label><span className="sr-only">Filter by sector</span><select aria-label="Filter by sector" value={sector} onChange={e=>setSector(e.target.value)}><option value="">All sectors</option>{[...new Set(companies.map(c=>c.industry))].sort().map(industry=><option key={industry} value={industry}>{industry.toLowerCase()}</option>)}</select></label><span className="eyebrow">{visible.length} COMPANIES</span></div>
     {loading ? <p className="empty-state" role="status">Getting the board ready...</p> : error ? <div className="empty-state" role="alert"><h2>The board is taking a break.</h2><p>We couldn't load the companies. Try again in a moment.</p><button onClick={() => setAttempt(value => value + 1)}>Try again</button></div> : visible.length === 0 ? <p className="empty-state">{query ? "No matches. Try another company or industry." : "No companies are available yet. Check back soon."}</p> : <section className="company-list" aria-label="Companies">
       {visible.map(company => {
         const stock = company.stock;
@@ -52,6 +53,7 @@ export function CompanyList() {
         return <article className="company-row" key={company.companyId}>
           <div className="company-identity"><button className="watch-button" aria-pressed={watchlist.includes(company.companyId)} aria-label={`Watch ${company.companyName}`} disabled={saving} onClick={()=>toggleWatch(company.companyId)}>{watchlist.includes(company.companyId)?"? Watching":"? Watch"}</button><p className="eyebrow">{stock?.tickerSymbol ?? "SKI"} / {company.industry}</p>
             <h2><Link to={`/company/${company.companyId}`}>{company.companyName}</Link></h2>
+            <p className="company-meta">{company.description}</p><p className="eyebrow">{company.riskProfile??"Balanced"} price behaviour</p>
             <p className="company-meta">Revenue {Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(company.annualRevenue)} <span aria-hidden="true"> / </span> Est. {new Date(company.establishedAt).getFullYear()}</p>
           </div>
           <div className="row-price"><span className="eyebrow">PRICE / CREDITS</span><strong>{stock ? stock.currentPrice.toFixed(2) : "--"}</strong><span className={change === null ? "neutral" : movementClass(change)}>{change === null ? "No previous close" : `${signed(change)}% today`}</span></div>

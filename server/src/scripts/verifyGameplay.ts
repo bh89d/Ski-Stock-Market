@@ -6,7 +6,7 @@ import prisma from '../config/db';
 import {ENGINE_LOCK} from '../game/rules';
 import {executeOrder} from '../game/orders';
 import {syncRounds} from '../game/rounds';
-import {runBots,BOT_COUNT,ensureBots} from '../game/bots';
+import {runBots,BOTS_PER_COMPANY,ensureBots} from '../game/bots';
 import {recordCandles} from '../game/candles';
 import {placePending,processPending} from '../game/pendingOrders';
 import type {activeStock} from '@prisma/client';
@@ -82,12 +82,13 @@ try {
   const random=Math.random;
   try {
     Math.random=()=>0;
+    const populationBefore=await tx.botAgent.count();
     await ensureBots(tx,[{...stock,activeStock:[]}]);
     // Redirect the simulation inside this rollback-only transaction, so the
     // actual bulk-write path is tested even when production bots already exist.
     await tx.botAgent.updateMany({data:{stockId:stock.stockId,cash:10000,shares:40}});
     const pressure=await runBots(tx,[{...stock,activeStock:[{eventTicksLeft:20,eventDirection:1,lastReturn:.01} as activeStock]}],day,0);
-    assert.equal(await tx.botAgent.count(),BOT_COUNT);
+    assert.equal(await tx.botAgent.count(),populationBefore+BOTS_PER_COMPANY);
     assert.ok([...pressure.values()].every(value=>Math.abs(value.pressure)<=.003));
     assert.ok(pressure.get(stock.stockId)!.trades>100);
     assert.equal(pressure.get(stock.stockId)!.volume,pressure.get(stock.stockId)!.trades);
