@@ -303,8 +303,8 @@ Steady/Balanced/Adventurous label, not a promise of safety or returns.
 Each company has at least 240 bots. Cohorts rotate within each company, so the
 20-company roster has 4,800 bots with 960 evaluated each tick. Existing bots are
 not moved between companies. New listings begin with no invented candle history.
-Forty sector-tailored company situations and fourteen additional sector/market
-situations join the original pools (80 headline templates in total).
+Forty sector-tailored company situations and fifteen additional sector/market
+situations join the original pools (81 initial headline templates, plus follow-ups).
 
 Run npx tsx src/scripts/verifyCatalog.ts from server to check repeatable seeding,
 preserved stock/wallet state and bot activity for every listing in a rolled-back
