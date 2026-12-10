@@ -217,6 +217,21 @@ h2 { font-size: 25px; }
 .event-note > p:last-child { font: 17px/1.5 Georgia, serif; color: #d6cfbb; }
 .more-details summary { cursor: pointer; font: 13px monospace; }
 .result-card { border-top: 2px solid var(--rule); padding: 28px 0; margin: 28px 0; }
+.results-page { padding-top: 32px; padding-bottom: 48px; }
+.results-heading { max-width: 780px; margin-bottom: 28px; }
+.results-heading h1 { font-size: clamp(30px, 4vw, 48px); line-height: 1.12; margin: 10px 0 14px; overflow-wrap: anywhere; }
+.results-heading > p:last-child { color: #b9b19e; font: 17px/1.6 Georgia, serif; }
+.results-empty { border: 1px solid #514d40; border-left: 3px solid #ff8066; padding: clamp(20px, 3vw, 32px); background: #1d1c16; }
+.results-empty h2 { font-size: clamp(22px, 2.5vw, 28px); margin: 10px 0 14px; }
+.results-empty p:not(.eyebrow) { max-width: 62ch; line-height: 1.65; color: #c9c2af; margin: 0 0 16px; }
+.results-empty p:last-child { margin-bottom: 0; }
+.results-empty .results-current { font: 12px/1.6 monospace; padding-top: 16px; border-top: 1px solid #514d40; }
+.results-empty button { display: block; margin-top: 16px; }
+.results-actions { display: flex; align-items: stretch; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+.results-actions .button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; text-align: center; padding: 13px 20px; font-size: 14px; line-height: 1.4; }
+.results-actions .results-secondary { background: transparent; color: #eee8d5; border: 1px solid #77705e; }
+.results-page .player-score > div:last-child { border-right: 0; }
+@media (max-width: 480px) { .results-page { padding-top: 24px; } .results-actions { flex-direction: column; } .results-actions .button { width: 100%; } .results-page .player-score { grid-template-columns: 1fr; } .results-page .player-score > div { border-right: 0; } }
 .advanced-orders { border-block: 1px solid var(--rule); padding: 24px 0; margin-top: 24px; }
 .advanced-orders summary { cursor: pointer; font-weight: bold; }
 .advanced-fields { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 16px; align-items: end; }
