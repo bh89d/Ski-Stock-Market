@@ -1,5 +1,5 @@
 import type { Prisma, Stock, activeStock, BotAgent } from "@prisma/client";
-import { decideBot, orderImpact, strategies } from "./rules";
+import { decideBot, orderImpact, strategies, valuationBias } from "./rules";
 
 export type BotFlow={pressure:number;volume:number;trades:number};
 type SimStock=Stock & {activeStock:activeStock[]};
@@ -31,7 +31,7 @@ export async function runBots(tx: Prisma.TransactionClient, stocks: SimStock[], 
   for(const bot of agents){
     const stock=stocks.find(s=>s.stockId===bot.stockId),state=stock?.activeStock[0];
     if(!stock||!state)continue;
-    const order=decideBot(bot.strategy,stock.currentPrice,stock.basePrice,state.lastReturn,state.eventTicksLeft>0?state.eventDirection:0,bot.cash,bot.shares);
+    const order=decideBot(bot.strategy,stock.currentPrice,stock.referencePrice??stock.basePrice,state.lastReturn,state.eventTicksLeft>0?state.eventDirection:0,bot.cash,bot.shares,Math.random,valuationBias(bot.id));
     if(!order)continue;
     updates.push({id:bot.id,cash:order.cash,shares:order.shares});
     trades.push({botName:bot.name,strategy:bot.strategy,stockId:stock.stockId,action:order.action,quantity:order.quantity,price:stock.currentPrice,reason:order.reason,gameDay:day,gameTick:tick});

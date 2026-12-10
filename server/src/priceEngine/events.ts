@@ -39,7 +39,7 @@ export type EngineState = {
   eventTicksLeft: number; eventDirection: number; eventCooldownTicks: number;
   eventStrength?: number;
 };
-export type NewsEvent={headline:string;reason:string;direction:number;strength:number;durationTicks:number;scope:string};
+export type NewsEvent={headline:string;reason:string;direction:number;strength:number;durationTicks:number;scope:string;parentEventId?:string};
 export const sectorEvents=[
   ...additionalSectorSituations,
   {industry:'EQUIPMENT',headline:'Equipment safety standard upgraded',reason:'Certification costs rise across equipment makers.',direction:-1},
@@ -59,12 +59,13 @@ const finite = (value: number, fallback: number) => Number.isFinite(value) ? val
 
 // Pure calculation: injectable noise/randomness makes long-running simulations reproducible.
 export function nextPrice(base: number, current: number, state: EngineState, phase: string,
-  noise: number, random: () => number = Math.random, orderPressure = 0, sectorEvent?:NewsEvent, industry?:string) {
+  noise: number, random: () => number = Math.random, orderPressure = 0, sectorEvent?:NewsEvent, industry?:string, reference?:number|null) {
   if (!Number.isFinite(base) || base < 0.04) throw new Error("Invalid stock base price");
   const floor = Math.max(0.01, base * PRICE_RULES.floorRatio);
   const ceiling = base * PRICE_RULES.ceilingRatio;
   const price = clamp(finite(current, base), floor, ceiling);
-  const ratio = price / base;
+  let referencePrice=clamp(finite(reference??base,base),base*.4,base*2.5);
+  const ratio = price / referencePrice;
   let regime = state.regime;
   let regimeTicksLeft = Math.max(0, Math.floor(finite(state.regimeTicksLeft, 0)) - 1);
   if (regimeTicksLeft === 0) {
@@ -86,6 +87,9 @@ export function nextPrice(base: number, current: number, state: EngineState, pha
       const strength=extreme?1:([.6,1,1.4][Math.floor(random()*3)]);
       event = !extreme&&sectorEvent?sectorEvent:{ ...pool[Math.floor(random() * pool.length)], direction,strength,durationTicks:extreme?30:strength<1?15:strength>1?45:30,scope:'COMPANY' };
       eventStrength=event.strength;
+      // News can change the business outlook, not just temporarily move its quote.
+      // Corrective rescue/cooling stories retain the existing reference.
+      if(!extreme)referencePrice=clamp(Math.round(referencePrice*(1+direction*event.strength*.06)*100)/100,base*.4,base*2.5);
       eventDirection = direction;
       eventTicksLeft = event.durationTicks;
       eventCooldownTicks = event.durationTicks + PRICE_RULES.cooldownTicks;
@@ -109,7 +113,7 @@ export function nextPrice(base: number, current: number, state: EngineState, pha
   const newPrice = clamp(Math.round(price * (1 + move) * 100) / 100, floor, ceiling);
   const lastReturn = (newPrice - price) / price;
   const momentumCounter = lastReturn > 0 ? Math.max(0, state.momentumCounter) + 1 : lastReturn < 0 ? Math.min(0, state.momentumCounter) - 1 : 0;
-  return { price: newPrice, event, state: { regime, regimeTicksLeft, drift, volatilityMultiplier,
+  return { price: newPrice, referencePrice, event, state: { regime, regimeTicksLeft, drift, volatilityMultiplier,
     lastReturn, momentumCounter: clamp(momentumCounter, -100, 100),
     eventTicksLeft: Math.max(0, eventTicksLeft - 1), eventDirection,
     eventCooldownTicks,eventStrength } };

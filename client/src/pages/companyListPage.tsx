@@ -51,7 +51,7 @@ export function CompanyList() {
         const change = stock && stock.previousClose > 0 ? priceChange(stock.currentPrice, stock.previousClose) : null;
         const history = [...(stock?.priceHistory ?? [])].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
         return <article className="company-row" key={company.companyId}>
-          <div className="company-identity"><button className="watch-button" aria-pressed={watchlist.includes(company.companyId)} aria-label={`Watch ${company.companyName}`} disabled={saving} onClick={()=>toggleWatch(company.companyId)}>{watchlist.includes(company.companyId)?"? Watching":"? Watch"}</button><p className="eyebrow">{stock?.tickerSymbol ?? "SKI"} / {company.industry}</p>
+          <div className="company-identity"><button className="watch-button" aria-pressed={watchlist.includes(company.companyId)} aria-label={`Watch ${company.companyName}`} disabled={saving} onClick={()=>toggleWatch(company.companyId)}>{watchlist.includes(company.companyId)?"Watching":"Watch"}</button><p className="eyebrow">{stock?.tickerSymbol ?? "SKI"} / {company.industry}</p>
             <h2><Link to={`/company/${company.companyId}`}>{company.companyName}</Link></h2>
             <p className="company-meta">{company.description}</p><p className="eyebrow">{company.riskProfile??"Balanced"} price behaviour</p>
             <p className="company-meta">Revenue {Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(company.annualRevenue)} <span aria-hidden="true"> / </span> Est. {new Date(company.establishedAt).getFullYear()}</p>

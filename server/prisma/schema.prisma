@@ -65,6 +65,7 @@ model Stock {
   companyId String @unique
   tickerSymbol String @unique
   basePrice Float
+  referencePrice Float?
   currentPrice Float
   dayHigh Float
   dayLow Float
@@ -128,6 +129,7 @@ model MarketEvent {
   durationTicks Int @default(30)
   strength Float @default(1)
   scope String @default("COMPANY")
+  parentEventId String?
   stock Stock @relation(fields: [stockId], references: [stockId])
   @@index([stockId, createdAt])
 }

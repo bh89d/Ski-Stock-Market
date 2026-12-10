@@ -1,6 +1,14 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {decideBot,orderImpact,validateOrder} from './rules';
+import {decideBot,orderImpact,validateOrder,valuationBias} from './rules';
+test('bots retain stable differing valuations and respect allocation budgets',()=>{
+ assert.equal(valuationBias('a'),valuationBias('a'));
+ assert.notEqual(valuationBias('a'),valuationBias('b'));
+ for(let i=0;i<100;i++)assert.ok(valuationBias(String(i))>=.8&&valuationBias(String(i))<=1.2);
+ assert.equal(decideBot('News follower',100,100,0,1,100,9,()=>0),null);
+ assert.equal(decideBot('Value',80,100,0,0,1000,10,()=>0),null);
+ assert.equal(decideBot('Value',80,100,0,0,1000,0,()=>0)?.action,'BUY');
+});
 test('news bots follow events, contrarians oppose them, cautious orders stay small',()=>{
  assert.equal(decideBot('News follower',100,100,0,1,1000,10,()=>0)?.action,'BUY');
  assert.equal(decideBot('News follower',100,100,0,-1,1000,10,()=>0)?.action,'SELL');

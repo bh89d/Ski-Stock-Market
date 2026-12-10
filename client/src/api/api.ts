@@ -127,6 +127,7 @@ export type StockDTO = {
   allTimeHigh: number
   allTimeLow: number
   basePrice: number
+  referencePrice?: number | null
   companyId: string
   currentPrice: number
   dayHigh: number

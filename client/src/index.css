@@ -218,6 +218,18 @@ h2 { font-size: 25px; }
 .more-details summary { cursor: pointer; font: 13px monospace; }
 .result-card { border-top: 2px solid var(--rule); padding: 28px 0; margin: 28px 0; }
 .results-page { padding-top: 32px; padding-bottom: 48px; }
+.account-page { padding-top: 32px; padding-bottom: 48px; }
+.account-heading { margin-bottom: 24px; max-width: 760px; }
+.account-heading h1 { font-size: clamp(30px,4vw,44px); margin: 10px 0 16px; }
+.account-heading > p:last-child { color: #b9b19e; font: 16px/1.6 Georgia,serif; margin-top: 12px; }
+.account-row { display: grid; grid-template-columns: minmax(180px,1fr) 2fr; gap: 24px; padding: 24px 0; border-top: 1px solid #514d40; }
+.account-row h2,.account-row h3 { font-size: 20px; margin: 8px 0; overflow-wrap: anywhere; }
+.account-row time { font: 11px/1.6 monospace; color: #b9b19e; }
+.account-values { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 16px; align-items: center; }
+.account-values dt { font: 10px/1.6 monospace; text-transform: uppercase; color: #b9b19e; margin-bottom: 8px; }
+.account-values dd { font: 14px/1.5 monospace; overflow-wrap: anywhere; }
+.connection-note { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; padding:16px; margin:16px 0; border-left:3px solid #ff8066; background:#27241b; }
+@media(max-width:760px) { .account-row { grid-template-columns: 1fr; gap:16px; } .account-values { grid-template-columns: repeat(2,minmax(0,1fr)); } .account-page { padding-top:24px; } }
 .results-heading { max-width: 780px; margin-bottom: 28px; }
 .results-heading h1 { font-size: clamp(30px, 4vw, 48px); line-height: 1.12; margin: 10px 0 14px; overflow-wrap: anywhere; }
 .results-heading > p:last-child { color: #b9b19e; font: 17px/1.6 Georgia, serif; }

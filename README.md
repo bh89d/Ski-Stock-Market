@@ -309,3 +309,27 @@ situations join the original pools (80 headline templates in total).
 Run npx tsx src/scripts/verifyCatalog.ts from server to check repeatable seeding,
 preserved stock/wallet state and bot activity for every listing in a rolled-back
 transaction. The simulator uses the full catalog and per-company cohorts.
+
+## Free-tier polish and balancing (December 2026)
+
+- No paid hosting or always-on service was added. The game resumes persisted time
+  after a free-tier sleep; it does not invent offline trades.
+- Public news-adjusted reference values replace the fixed initial-price anchor
+  used by value bots. Bots have stable individual valuation differences and
+  bounded position budgets (value at most 25%, cautious 55%, others 75%). These
+  limits constrain new buys; existing holdings are not forcibly liquidated.
+- Stories may receive one same-day confirmation or reversal after their cooldown.
+  Follow-ups reference the original event. Fuel shocks help energy producers but
+  pressure transport; broad macro news has different sector intensity.
+- Three independent 180-day simulations (seeds 101, 909, 5000) retained roughly
+  145,000-148,000 trades on the last day and zero empty five-minute buckets.
+  Quotes stayed within 25%-300% of starting prices. Value still led with
+  92%-119% returns; this is a balance improvement, not equal strategy performance.
+  News-followers returned 3%-20%; momentum 17%-40%. These are synthetic outcomes.
+- `npm run verify:multiplayer` in `server` creates a uniquely named isolated test
+  schema and removes only that schema afterward. Parallel committed transactions
+  verify retries, spending/inventory races, cancellation versus execution,
+  duplicate round settlement and retry after market close. Live tables are untouched.
+- Holdings and journal use responsive rows and preserve loaded data on connection
+  failures. Results refresh automatically; trade-ticket polling no longer hides
+  an in-progress review. No real matching order book or partial fills were added.

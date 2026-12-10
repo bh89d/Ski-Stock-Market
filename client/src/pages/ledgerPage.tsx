@@ -1,106 +1,16 @@
-import { useEffect, useState } from "react";
-import { getLedger, type LedgerItemDTO } from "../api/api";
-import { movementClass, signed } from "../utils/priceDisplay";
-import { Link } from "react-router-dom";
-
-export function UserLedger() {
-  const [loading, setLoading] = useState<boolean>(false);
-  const [data, setData] = useState<LedgerItemDTO[]>();
-  const [error, setError] = useState<string | Error>("");
-
-  useEffect(() => {
-    if (!localStorage.getItem('token')) return;
-    async function fetchLedger() {
-      setLoading(true);
-      try {
-        const data = await getLedger();
-        setData(data);
-        setLoading(false);
-      } catch {
-        setError("Cannot fetch user transaction history right now");
-      } finally {
-        setLoading(false);
-      }
-    }
-    fetchLedger();
-  }, [])
-  if (!localStorage.getItem('token')) return <main className="page empty-state"><h2>Your trade journal</h2><p>Sign in to see your buys, sells, and realized profit.</p><Link className="button" to="/home/signin">Sign in</Link></main>;
-
-  if (loading) {
-    return (
-      <div className="flex min-h-60 items-center justify-center text-lg font-medium text-slate-600">
-        Loading transaction history ...
-      </div>
-    )
-  }
-
-  if (error !== "") {
-    return (
-      <div className="flex min-h-60 items-center justify-center text-lg font-medium text-red-500">
-        Cannot fetch transaction history right now...
-      </div>
-    )
-  }
-
-  return (
-    <div className="collection-page">
-      <div className="mx-auto max-w-5xl">
-        <p className="pb-8 text-4xl font-bold text-slate-900">Trade journal</p>
-
-        {!data || data.length === 0 ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-lg text-slate-500 shadow-sm">
-            No transactions yet.
-          </div>
-        ) : (
-          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div className="grid grid-cols-[2fr_1fr_1fr_1fr_1fr_1.5fr] gap-4 border-b border-slate-200 px-8 py-5 text-sm font-semibold uppercase tracking-wide text-slate-500">
-              <div className="flex items-center justify-center">Company</div>
-              <div className="flex items-center justify-center">Transaction</div>
-              <div className="flex items-center justify-center">Sold/Bought At</div>
-              <div className="flex items-center justify-center">Quantity</div>
-              <div className="flex items-center justify-center">Realized P/L</div>
-              <div className="flex items-center justify-center">Time</div>
-            </div>
-
-            {data.map((option, index) => {
-              return (
-                <div
-                  key={option.id}
-                  className={`grid grid-cols-[2fr_1fr_1fr_1fr_1fr_1.5fr] gap-4 px-8 py-5 ${index !== data.length - 1 ? "border-b border-slate-100" : ""
-                    }`}
-                >
-                  <div className="flex items-center justify-center text-center font-medium text-slate-900">
-                    {option.stock.company.companyName}
-                  </div>
-                  <div className="flex items-center justify-center text-center neutral">
-                    {option.transaction}
-                  </div>
-                  <div className="flex items-center justify-center text-center font-medium text-slate-900">
-                    {(option.price).toFixed(2)}
-                  </div>
-                  <div className="flex items-center justify-center text-center text-slate-700">
-                    {option.quantity}
-                  </div>
-                  <div className={`flex items-center justify-center font-mono ${option.transaction === "SELL" && option.avgBuyPrice != null ? movementClass((option.price - option.avgBuyPrice) * option.quantity) : "neutral"}`}>
-                    {option.transaction === "SELL" && option.avgBuyPrice != null ? `${signed((option.price - option.avgBuyPrice) * option.quantity)} cr` : "--"}
-                  </div>
-                  <div className="flex items-center justify-center text-center font-medium text-slate-900">
-                    {new Date(option.time).toLocaleString(undefined, {
-                      day: "2-digit",
-                      month: "short",
-                      year: "numeric",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                      hour12: false
-                    })
-                    }
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    </div>
-  );
+import {useState} from 'react';
+import {Link} from 'react-router-dom';
+import {getLedger,type LedgerItemDTO} from '../api/api';
+import {movementClass,signed} from '../utils/priceDisplay';
+import {useLiveResource} from '../utils/useLiveResource';
+export function UserLedger(){
+ const signedIn=!!localStorage.getItem('token');
+ const {data,error,loading,retry}=useLiveResource<LedgerItemDTO[]>(getLedger,signedIn);
+ const [filter,setFilter]=useState('ALL');
+ const rows=[...(data??[])].filter(r=>filter==='ALL'||r.transaction===filter).sort((a,b)=>Date.parse(b.time)-Date.parse(a.time));
+ return <main className="page account-page"><header className="account-heading"><p className="eyebrow">YOUR MOVES, RECORDED</p><h1>Trade journal</h1><p>Every executed trade, newest first. Pending orders appear below the trading panel for each company.</p></header>{!signedIn?<section className="results-empty"><h2>Your story starts with a move.</h2><p>Sign in to see your trades and realized profit.</p><Link className="button" to="/home/signin">Sign in</Link></section>:<>
+ <div className="chart-toolbar"><label className="eyebrow">Show trades <select aria-label="Filter trades" value={filter} onChange={e=>setFilter(e.target.value)}><option value="ALL">All trades</option><option value="BUY">Buys</option><option value="SELL">Sells</option></select></label><span className="eyebrow">{rows.length} TRADES</span></div>
+ {error&&<div className="connection-note" role="status">{data?'Connection interrupted. Showing the last saved journal.':'Your journal could not load.'}<button onClick={retry}>Try again</button></div>}
+ {loading?<p className="results-empty" role="status">Loading your trades...</p>:!error&&!rows.length?<section className="results-empty"><h2>{filter==='ALL'?'No trades yet.':'No matching trades.'}</h2><p>{filter==='ALL'?'Explore a company and make your first move.':'Choose another filter to see your other trades.'}</p><Link to="/home">Explore companies →</Link></section>:<section aria-label="Trade history">{rows.map(r=>{const pnl=r.transaction==='SELL'&&r.avgBuyPrice!=null?(r.price-r.avgBuyPrice)*r.quantity:null;return <article className="account-row" key={r.id}><header><p className="eyebrow">{r.transaction} / {r.stock.tickerSymbol}</p><h2>{r.stock.company.companyName}</h2><time dateTime={r.time}>{new Date(r.time).toLocaleString()}</time></header><dl className="account-values"><div><dt>Shares</dt><dd>{r.quantity.toLocaleString()}</dd></div><div><dt>Price per share</dt><dd>{r.price.toFixed(2)} cr</dd></div><div><dt>{r.transaction==='BUY'?'Paid':'Received'}</dt><dd>{(r.quantity*r.price).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})} cr</dd></div><div><dt>Realized P/L</dt><dd className={pnl===null?'neutral':movementClass(pnl)}>{pnl===null?'—':`${signed(pnl)} cr`}</dd></div></dl></article>;})}</section>}
+ </>}</main>;
 }

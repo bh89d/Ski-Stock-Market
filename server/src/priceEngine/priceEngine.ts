@@ -9,6 +9,7 @@ import { recordCandles, type CandleUpdate } from "../game/candles";
 import type { BotFlow } from "../game/bots";
 import { nextTickTime } from '../game/timing';
 import { processPending } from '../game/pendingOrders';
+import {sectorStory,followUp} from './newsStories';
 
 // Shared with the reset command. One writer per database, including multiple server instances.
 export { ENGINE_LOCK } from "../game/rules";
@@ -23,7 +24,7 @@ export async function priceEngine() {
     let tick = clock.currentMarketTick;
     let day = clock.days;
     let phase = clock.currentPhase;
-    const stocks = await tx.stock.findMany({ include: { activeStock: true,company:true } });
+    const stocks = await tx.stock.findMany({ include: { activeStock: true,company:true,events:{orderBy:{createdAt:"desc"},take:1} } });
     const sector=phase==='OPEN'&&Math.random()<1/240?sectorEvents[Math.floor(Math.random()*sectorEvents.length)]:undefined;
     const newDay = tick >= 600;
     if (newDay) { tick = 0; day += 1; phase = marketPhase.OPEN; }
@@ -39,7 +40,8 @@ export async function priceEngine() {
       const state = stock.activeStock[0];
       if (!state || phase === marketPhase.CLOSED) continue;
       const activity=flow.get(stock.stockId)??{pressure:0,volume:0,trades:0};
-      const result = nextPrice(stock.basePrice, stock.currentPrice, state, phase, gaussian(), Math.random, activity.pressure,sector&&(sector.industry==='ALL'||sector.industry===stock.company.industry)?{headline:sector.headline,reason:sector.reason,direction:sector.direction,strength:1.2,durationTicks:40,scope:sector.industry==='ALL'?'MARKET':'SECTOR'}:undefined,stock.company.industry);
+      const story=sectorStory(sector,stock.company.industry)??followUp(stock.events[0],stock.company.companyName,day,state.eventCooldownTicks);
+      const result = nextPrice(stock.basePrice, stock.currentPrice, state, phase, gaussian(), Math.random, activity.pressure,story,stock.company.industry,stock.referencePrice);
       candles.push({stockId:stock.stockId,gameDay:day,tick,open:stock.currentPrice,close:result.price,volume:activity.volume,trades:activity.trades});
       const opening = newDay || tick === 0;
       await tx.activeStock.update({
@@ -50,6 +52,7 @@ export async function priceEngine() {
         where: { stockId: stock.stockId },
         data: {
           currentPrice: result.price,
+          referencePrice:result.referencePrice,
           volume: {increment:activity.volume},
           dayHigh: Math.max(result.price, opening ? stock.currentPrice : stock.dayHigh),
           dayLow: Math.min(result.price, opening ? stock.currentPrice : stock.dayLow),

@@ -1,10 +1,40 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import {followUp,sectorStory} from './newsStories';
 import { nextPrice, PRICE_RULES, recoveryEvents, coolingEvents, type EngineState } from "./events";
 
 const initial: EngineState = { regime: "SIDE", regimeTicksLeft: 60, volatility: 0.004,
   liquidityFactor: 1, volatilityMultiplier: 1, lastReturn: 0, momentumCounter: 0,
   eventTicksLeft: 0, eventDirection: 0, eventCooldownTicks: 0 };
+test('news updates the reference once, while corrective stories preserve it',()=>{
+ const news={headline:'Contract',reason:'New demand',direction:1,strength:1,durationTicks:30,scope:'COMPANY'};
+ const first=nextPrice(100,100,initial,'OPEN',0,()=>.5,0,news,undefined,100);
+ assert.equal(first.referencePrice,106);
+ const next=nextPrice(100,first.price,{...initial,...first.state},'OPEN',0,()=>.5,0,news,undefined,first.referencePrice);
+ assert.equal(next.referencePrice,106);
+ assert.equal(nextPrice(100,50,initial,'OPEN',0,()=>.5,0,news,undefined,100).referencePrice,100);
+ for(const reference of [NaN,Infinity,-100,10000]){
+  const result=nextPrice(100,100,initial,'OPEN',0,()=>.5,0,undefined,undefined,reference);
+  assert.ok(result.referencePrice>=40&&result.referencePrice<=250);
+ }
+});
+test('follow-ups confirm or reverse a story, without chains or next-day carryover',()=>{
+ const previous={id:'event-1',headline:'New contract',direction:1,scope:'COMPANY',gameDay:3};
+ assert.equal(followUp(previous,'Test',3,1,()=>.1)?.direction,1);
+ const reversal=followUp(previous,'Test',3,1,()=>.59);
+ assert.equal(reversal?.direction,-1);assert.equal(reversal?.parentEventId,'event-1');
+ assert.equal(followUp(previous,'Test',3,1,()=>.9),undefined);
+ assert.equal(followUp(previous,'Test',4,1,()=>.1),undefined);
+ assert.equal(followUp(previous,'Test',3,0,()=>.1),undefined);
+ assert.equal(followUp({...previous,scope:'FOLLOW_UP'},'Test',3,1,()=>.1),undefined);
+});
+test('macro news has differentiated sector effects',()=>{
+ const fuel={industry:'ALL',headline:'Fuel prices surge',reason:'Costs rise',direction:-1};
+ assert.equal(sectorStory(fuel,'ENERGY')?.direction,1);
+ assert.equal(sectorStory(fuel,'TRANSPORT')?.direction,-1);
+ assert.ok(sectorStory(fuel,'FOOD')!.strength<sectorStory(fuel,'TRANSPORT')!.strength);
+ assert.equal(sectorStory({...fuel,industry:'ENERGY'},'FOOD'),undefined);
+});
 test('sector news carries its intensity and duration but cannot override recovery',()=>{
  const event={headline:'Sector demand rises',reason:'Bookings increase',direction:1,strength:1.4,durationTicks:45,scope:'SECTOR'};
  const result=nextPrice(100,100,initial,'OPEN',0,()=>.5,0,event);

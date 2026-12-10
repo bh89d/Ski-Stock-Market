@@ -19,7 +19,8 @@ export function AnalyticalMetrics({ company }: Props) {
   const s = company.stock;
   const compact = (n: number) => Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(n);
   return <section className="company-facts"><div><p className="eyebrow">THE COMPANY, AT A GLANCE</p><h2>Behind the ticker</h2><p className="section-copy">{company.description} {company.riskProfile??"Balanced"} price behaviour. Established in {new Date(company.establishedAt).getFullYear()}. A little context for your next move.</p></div>
-    <dl className="facts-grid">{[["Annual revenue", compact(company.annualRevenue)], ["Net worth", compact(company.netWorth)], ["Previous close", `${money(s.previousClose)} cr`], ["Traded volume", `${s.volume.toLocaleString()} shares`], ["Recorded low", `${money(s.allTimeLow)} cr`], ["Recorded high", `${money(s.allTimeHigh)} cr`]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+    <dl className="facts-grid">{[["News-adjusted reference",`${money(s.referencePrice??s.basePrice)} cr`],["Annual revenue", compact(company.annualRevenue)], ["Net worth", compact(company.netWorth)], ["Previous close", `${money(s.previousClose)} cr`], ["Traded volume", `${s.volume.toLocaleString()} shares`], ["Recorded low", `${money(s.allTimeLow)} cr`], ["Recorded high", `${money(s.allTimeHigh)} cr`]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+    <p className="chart-caption">The reference reflects the company outlook after news. It is not a guaranteed future price.</p>
   </section>;
 }
 
@@ -34,6 +35,7 @@ export function TradePanel({ company, marketOpen = false }: Props & {marketOpen?
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [receipt, setReceipt] = useState({ quantity: 0, total: 0 });
+  const loadedStock = useRef<string | null>(null);
   const submitting = useRef(false);
   const requestId = useRef(crypto.randomUUID());
   const title = useRef<HTMLHeadingElement>(null);
@@ -42,8 +44,8 @@ export function TradePanel({ company, marketOpen = false }: Props & {marketOpen?
   useEffect(() => {
     let active = true;
     if (!signedIn) { setLoading(false); return; }
-    setLoading(true);
-    Promise.all([getUser(), getSingleStockPortfolio(stockId),getOrders()]).then(([u, p, orders]) => { if (active) { setUser(u); setPortfolio(p); const open=orders.filter(o=>o.status==='OPEN');setReserved({cash:open.filter(o=>o.action==='BUY').reduce((sum,o)=>sum+Math.round(o.quantity*o.triggerPrice*100)/100,0),shares:open.filter(o=>o.action==='SELL'&&o.stockId===stockId).reduce((sum,o)=>sum+o.quantity,0)});setError(""); } }).catch(() => { if (active) setError("Couldn't load your balance and shares. Please retry or sign in again."); }).finally(() => { if (active) setLoading(false); });
+    setLoading(loadedStock.current !== stockId);
+    Promise.all([getUser(), getSingleStockPortfolio(stockId),getOrders()]).then(([u, p, orders]) => { if (active) { loadedStock.current=stockId; setUser(u); setPortfolio(p); const open=orders.filter(o=>o.status==='OPEN');setReserved({cash:open.filter(o=>o.action==='BUY').reduce((sum,o)=>sum+Math.round(o.quantity*o.triggerPrice*100)/100,0),shares:open.filter(o=>o.action==='SELL'&&o.stockId===stockId).reduce((sum,o)=>sum+o.quantity,0)});setError(""); } }).catch(() => { if (active) setError("Couldn't load your balance and shares. Please retry or sign in again."); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [stockId, signedIn, attempt]);
   useEffect(()=>{const refresh=()=>setAttempt(a=>a+1);const timer=setInterval(refresh,15000);window.addEventListener('trade-complete',refresh);return()=>{clearInterval(timer);window.removeEventListener('trade-complete',refresh);};},[]);
