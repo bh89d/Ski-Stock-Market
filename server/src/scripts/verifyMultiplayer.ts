@@ -8,6 +8,10 @@ import {PrismaPg} from '@prisma/adapter-pg';
 import {executeOrder} from '../game/orders';
 import {placePending,processPending} from '../game/pendingOrders';
 import {syncRounds} from '../game/rounds';
+import express from 'express';
+import type {Server} from 'node:http';
+import type {AddressInfo} from 'node:net';
+import {authHandlers} from '../controllers/authController';
 
 // Separate committed transactions need a separate schema, not production fixtures.
 // No public tables or production engine locks are used by this test.
@@ -17,6 +21,7 @@ const pool=new Pool({connectionString:url.toString(),options:`-c search_path=${s
 const db=new PrismaClient({adapter:new PrismaPg(pool,{schema})});
 const lock=123000000+parseInt(schema.slice(-6),16);
 let created=false;
+let authServer:Server|undefined;
 const transaction=<T>(run:(tx:Prisma.TransactionClient)=>Promise<T>)=>db.$transaction(async tx=>{await tx.$executeRaw`SELECT pg_advisory_xact_lock(${lock})`;return run(tx);},{maxWait:30000,timeout:30000});
 try{
  assert(/^ski_test_[a-f0-9]{32}$/.test(schema));
@@ -54,7 +59,33 @@ try{
  await buy('same-retry',2); // Lost responses can be retried even after close.
  assert.equal(await db.ledger.count({where:{requestId:'same-retry'}}),1);
  console.log('PASS: concurrent retries, overspending, overselling, fill/cancel race, duplicate settlement and reconnect-after-close.');
+ const app=express();app.use(express.json());
+ const auth=authHandlers(db);app.post('/register',auth.register);app.post('/login',auth.login);
+ authServer=await new Promise<Server>(resolve=>{const server=app.listen(0,'127.0.0.1',()=>resolve(server));});
+ const origin=`http://127.0.0.1:${(authServer.address() as AddressInfo).port}`;
+ const post=async(path:string,body:unknown)=>{const response=await fetch(origin+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return {status:response.status,data:await response.json() as any};};
+ const credentials={username:'  signup-test  ',email:'  Signup@Example.invalid  ',password:'test-only-password'};
+ const registered=await post('/register',credentials);
+ assert.equal(registered.status,201);assert.equal(registered.data.data.user.username,'signup-test');
+ assert.equal(registered.data.data.user.email,'signup@example.invalid');assert.equal(registered.data.data.user.password,undefined);
+ const saved=await db.user.findUniqueOrThrow({where:{username:'signup-test'}});
+ assert.notEqual(saved.password,credentials.password);assert.equal(saved.balance,1000);
+ const emailRetry=await post('/register',{...credentials,username:'different-name'});
+ assert.equal(emailRetry.status,409);assert.equal(emailRetry.data.code,'EMAIL_TAKEN');
+ const nameRetry=await post('/register',{...credentials,email:'other@example.invalid'});
+ assert.equal(nameRetry.status,409);assert.equal(nameRetry.data.code,'USERNAME_TAKEN');
+ const login=await post('/login',{username:credentials.username,password:credentials.password});
+ assert.equal(login.status,200);assert.equal(typeof login.data.token,'string');
+ assert.equal((await post('/login',{username:'signup-test',password:'incorrect'})).status,401);
+ assert.equal((await post('/register',{...credentials,email:'invalid-email'})).status,400);
+ assert.equal((await post('/register',{username:{},email:[],password:123})).status,400);
+ assert.equal((await post('/register',{...credentials,password:'x'.repeat(73)})).status,400);
+ const races=await Promise.all([0,1].map(i=>post('/register',{username:'racing-signup',email:`race-${i}@example.invalid`,password:'test-only-password'})));
+ assert.deepEqual(races.map(r=>r.status).sort(),[201,409]);
+ assert.equal(await db.user.count({where:{username:'racing-signup'}}),1);
+ console.log('PASS: HTTP signup/login, normalization, duplicate email/username, concurrent signup, validation and password hashing.');
 }finally{
+ if(authServer)await new Promise<void>((resolve,reject)=>authServer!.close(error=>error?reject(error):resolve()));
  await db.$disconnect();
  if(created)await pool.query(`DROP SCHEMA "${schema}" CASCADE`);
  await pool.end();
